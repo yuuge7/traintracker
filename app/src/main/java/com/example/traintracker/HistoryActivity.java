@@ -3,6 +3,7 @@ package com.example.traintracker;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -72,6 +73,11 @@ public class HistoryActivity extends AppCompatActivity {
 
         btnSortDuration.setOnClickListener(v -> {
             if (currentFilteredTrips == null || currentFilteredTrips.isEmpty()) return;
+            SharedPreferences prefs = getSharedPreferences("TrainAppPrefs", MODE_PRIVATE);
+            int minYear = prefs.getInt("MIN_YEAR", 0);
+            if (minYear > 0) {
+                currentFilteredTrips.removeIf(t -> t.year < minYear);
+            }
             Collections.sort(currentFilteredTrips, (t1, t2) -> {
                 if (isAscendingDuration) return Integer.compare(t1.duration, t2.duration);
                 else return Integer.compare(t2.duration, t1.duration);
@@ -84,6 +90,11 @@ public class HistoryActivity extends AppCompatActivity {
 
         btnSortDistance.setOnClickListener(v -> {
             if (currentFilteredTrips == null || currentFilteredTrips.isEmpty()) return;
+            SharedPreferences prefs = getSharedPreferences("TrainAppPrefs", MODE_PRIVATE);
+            int minYear = prefs.getInt("MIN_YEAR", 0);
+            if (minYear > 0) {
+                currentFilteredTrips.removeIf(t -> t.year < minYear);
+            }
             Collections.sort(currentFilteredTrips, (t1, t2) -> {
                 if (isAscendingDistance) return Integer.compare(t1.km, t2.km);
                 else return Integer.compare(t2.km, t1.km);
@@ -128,7 +139,6 @@ public class HistoryActivity extends AppCompatActivity {
             String cleanDetails = removeDiacritics(t.details).toLowerCase();
 
             if (cleanRoute.contains(cleanQuery) || cleanDetails.contains(cleanQuery)) {
-
                 currentFilteredTrips.add(t);
                 totalKm += t.km;
                 totalMinutes += t.duration;

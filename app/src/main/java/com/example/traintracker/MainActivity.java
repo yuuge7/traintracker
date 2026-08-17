@@ -41,7 +41,7 @@ public class MainActivity extends AppCompatActivity {
     Spinner spinnerStart, spinnerEnd;
     RadioGroup radioGroupType;
     EditText etTrainNumber;
-    Button btnSave, btnHistory, btnStats, btnTimer, btnSelectDate, btnStartTime, btnEndTime, btnExport, btnImport, btnStationManager;
+    Button btnSave, btnHistory, btnStats, btnTimer, btnSelectDate, btnStartTime, btnEndTime, btnExport, btnImport, btnStationManager, btnSettings, btnSwapStations;
     TextView tvTotalKm, tvCalculatedDuration, tvManualCalculated;
     CheckBox cbManualMode;
     LinearLayout layoutTimer, layoutManualInputs;
@@ -54,6 +54,7 @@ public class MainActivity extends AppCompatActivity {
     // Variabile pentru a salva luna si anul selectate manual
     int manualMonth = -1;
     int manualYear = -1;
+    int manualDay = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +74,8 @@ public class MainActivity extends AppCompatActivity {
         btnStats = findViewById(R.id.btnStats);
         btnTimer = findViewById(R.id.btnTimer);
         btnStationManager = findViewById(R.id.btnStationManager);
+        btnSettings = findViewById(R.id.btnSettings);
+        btnSwapStations = findViewById(R.id.btnSwapStations);
 
         btnExport = findViewById(R.id.btnExport);
         btnImport = findViewById(R.id.btnImport);
@@ -93,7 +96,9 @@ public class MainActivity extends AppCompatActivity {
         Calendar currentCal = Calendar.getInstance();
         manualMonth = currentCal.get(Calendar.MONTH);
         manualYear = currentCal.get(Calendar.YEAR);
+        manualDay = currentCal.get(Calendar.DAY_OF_MONTH);
         selectedDateString = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(currentCal.getTime());
+        btnSelectDate.setText(getString(R.string.btn_date_format, selectedDateString));
 
         refreshTotalKm();
         checkTimerState();
@@ -109,14 +114,11 @@ public class MainActivity extends AppCompatActivity {
                 tvManualCalculated.setText(getString(R.string.msg_set_times));
                 btnStartTime.setText(getString(R.string.btn_time_start));
                 btnEndTime.setText(getString(R.string.btn_time_end));
+                btnSelectDate.setText(getString(R.string.btn_date_format, selectedDateString));
             } else {
                 layoutTimer.setVisibility(View.VISIBLE);
                 layoutManualInputs.setVisibility(View.GONE);
                 btnSave.setText(getString(R.string.btn_save_trip));
-                Calendar cal = Calendar.getInstance();
-                manualMonth = cal.get(Calendar.MONTH);
-                manualYear = cal.get(Calendar.YEAR);
-                selectedDateString = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(cal.getTime());
             }
         });
 
@@ -132,6 +134,38 @@ public class MainActivity extends AppCompatActivity {
 
         btnExport.setOnClickListener(v -> startExport());
         btnImport.setOnClickListener(v -> startImport());
+
+        btnSwapStations.setOnClickListener(v -> {
+            int startPos = spinnerStart.getSelectedItemPosition();
+            int endPos = spinnerEnd.getSelectedItemPosition();
+            spinnerStart.setSelection(endPos);
+            spinnerEnd.setSelection(startPos);
+        });
+
+        btnSettings.setOnClickListener(v -> {
+            final EditText input = new EditText(MainActivity.this);
+            input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            int currentMinYear = prefs.getInt("MIN_YEAR", 0);
+            if (currentMinYear > 0) {
+                input.setText(String.valueOf(currentMinYear));
+            }
+            new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Setări Istoric")
+                    .setMessage("Afișează istoricul și statisticile începând cu anul (lasă gol pentru a afișa tot):")
+                    .setView(input)
+                    .setPositiveButton("Salvează", (dialog, which) -> {
+                        String yearStr = input.getText().toString();
+                        if (yearStr.isEmpty()) {
+                            prefs.edit().putInt("MIN_YEAR", 0).apply();
+                        } else {
+                            try {
+                                prefs.edit().putInt("MIN_YEAR", Integer.parseInt(yearStr)).apply();
+                            } catch (NumberFormatException ignored) {}
+                        }
+                    })
+                    .setNegativeButton("Anulează", null)
+                    .show();
+        });
     }
 
     private void loadStationsIntoSpinners() {
@@ -328,7 +362,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showDatePicker() {
-        final Calendar c = Calendar.getInstance();
         DatePickerDialog d = new DatePickerDialog(this, (view, year, month, day) -> {
             Calendar sel = Calendar.getInstance();
             sel.set(year, month, day);
@@ -336,10 +369,11 @@ public class MainActivity extends AppCompatActivity {
             // Salvam luna si anul pe care le-a ales utilizatorul manual
             manualYear = year;
             manualMonth = month;
+            manualDay = day;
 
             selectedDateString = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(sel.getTime());
             btnSelectDate.setText(getString(R.string.btn_date_format, selectedDateString));
-        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+        }, manualYear, manualMonth, manualDay);
         d.show();
     }
 
@@ -436,7 +470,7 @@ public class MainActivity extends AppCompatActivity {
             startTimeStr = sdf.format(new Date(startApprox));
 
             Calendar cal = Calendar.getInstance();
-            selectedDateString = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(cal.getTime());
+            String liveDateString = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(cal.getTime());
             monthToSave = cal.get(Calendar.MONTH);
             yearToSave = cal.get(Calendar.YEAR);
         }
@@ -459,7 +493,7 @@ public class MainActivity extends AppCompatActivity {
         trip.number = number;
         trip.km = km;
         trip.duration = durationToSave;
-        trip.tripDate = selectedDateString;
+        trip.tripDate = cbManualMode.isChecked() ? selectedDateString : new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(new Date());
         trip.startTime = startTimeStr;
         trip.endTime = endTimeStr;
         trip.month = monthToSave;
@@ -471,7 +505,16 @@ public class MainActivity extends AppCompatActivity {
         etTrainNumber.setText("");
         liveDurationMinutes = 0;
         tvCalculatedDuration.setVisibility(View.GONE);
-        cbManualMode.setChecked(false);
+        if (!cbManualMode.isChecked()) {
+            cbManualMode.setChecked(false); // just for consistency, though it's already false
+        } else {
+            // Keep the user in manual mode for batch adding, just reset the time inputs
+            calStartManual = null;
+            calEndManual = null;
+            tvManualCalculated.setText(getString(R.string.msg_set_times));
+            btnStartTime.setText(getString(R.string.btn_time_start));
+            btnEndTime.setText(getString(R.string.btn_time_end));
+        }
 
         refreshTotalKm();
         updateWidget();

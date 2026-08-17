@@ -152,6 +152,15 @@
             android:backgroundTint="@color/text_secondary"
             android:layout_marginBottom="10dp"/>
 
+        <Button
+            android:id="@+id/btnSwapStations"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:text="↑↓ Schimbă direcția"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#009688"
+            android:layout_marginBottom="10dp"/>
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -270,14 +279,32 @@
                 android:layout_marginStart="5dp"/>
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btnStationManager"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Manager Stații"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#8E24AA"
-            android:layout_marginBottom="20dp"/>
+            android:orientation="horizontal"
+            android:layout_marginBottom="20dp">
+
+            <Button
+                android:id="@+id/btnStationManager"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="Manager Stații"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#8E24AA"
+                android:layout_marginEnd="5dp"/>
+                
+            <Button
+                android:id="@+id/btnSettings"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="Setări"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#607D8B"
+                android:layout_marginStart="5dp"/>
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
