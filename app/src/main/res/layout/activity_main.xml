@@ -279,6 +279,15 @@
                 android:layout_marginStart="5dp"/>
         </LinearLayout>
 
+        <Button
+            android:id="@+id/btnCalendar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_calendar"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#5C6BC0"
+            android:layout_marginBottom="10dp"/>
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -14,4 +14,22 @@
     <color name="text_secondary">#AAAAAA</color>
     <color name="accent_blue">#64B5F6</color>
     <color name="accent_green">#81C784</color>
+
+    <!--
+      Sequential ramp for the year calendar, stepped for the dark app surface: level 0 means
+      "never travelled" and recedes toward the background, then each level steps lighter as the
+      trip count rises. One hue only, lightness strictly increasing with magnitude.
+    -->
+    <color name="cal_level_0">#23272B</color>
+    <color name="cal_level_1">#184F95</color>
+    <color name="cal_level_2">#256ABF</color>
+    <color name="cal_level_3">#3987E5</color>
+    <color name="cal_level_4">#6DA7EC</color>
+    <color name="cal_level_5">#9EC5F4</color>
+
+    <color name="cal_empty_text">#6B7280</color>
+    <color name="cal_ink_on_dark">#FFFFFF</color>
+    <color name="cal_ink_on_light">#0D2136</color>
+    <color name="cal_today_ring">#FFB74D</color>
+    <color name="cal_selected_ring">#FFFFFF</color>
 </resources>

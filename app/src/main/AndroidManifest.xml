@@ -17,6 +17,9 @@
         <activity
             android:name=".HistoryActivity"
             android:exported="false" />
+        <activity
+            android:name=".CalendarActivity"
+            android:exported="false" />
         <activity android:name=".StationManagerActivity" />
         <activity
             android:name=".MainActivity"

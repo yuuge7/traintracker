@@ -7,6 +7,7 @@ TrainTracker is an Android application designed to help you log, track, and mana
 - **Direction Swapping:** Quickly reverse your "From" and "To" stations with a single tap.
 - **Manual Mode:** Easily log past trips. The app remembers your last chosen date so you can quickly batch-add multiple trips for the same day.
 - **History & Statistics:** View all your past trips with sorting by duration or distance. (Older trips can be filtered out from rankings while remaining visible in the full history).
+- **Year Calendar:** A year-agnostic calendar running 1 January to 31 December, with a dot on every day sized and shaded by how many times you have ever travelled on that calendar day. Tap a day to see every trip behind it, from any year.
 - **Automated Releases:** A CI/CD pipeline built with GitHub Actions automatically builds and releases the APK on every push to the `main` branch.
 
 ## Setup for Contributors

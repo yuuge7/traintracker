@@ -41,7 +41,7 @@ public class MainActivity extends AppCompatActivity {
     Spinner spinnerStart, spinnerEnd;
     RadioGroup radioGroupType;
     EditText etTrainNumber;
-    Button btnSave, btnHistory, btnStats, btnTimer, btnSelectDate, btnStartTime, btnEndTime, btnExport, btnImport, btnStationManager, btnSettings, btnSwapStations;
+    Button btnSave, btnHistory, btnStats, btnCalendar, btnTimer, btnSelectDate, btnStartTime, btnEndTime, btnExport, btnImport, btnStationManager, btnSettings, btnSwapStations;
     TextView tvTotalKm, tvCalculatedDuration, tvManualCalculated;
     CheckBox cbManualMode;
     LinearLayout layoutTimer, layoutManualInputs;
@@ -72,6 +72,7 @@ public class MainActivity extends AppCompatActivity {
         btnSave = findViewById(R.id.btnSave);
         btnHistory = findViewById(R.id.btnHistory);
         btnStats = findViewById(R.id.btnStats);
+        btnCalendar = findViewById(R.id.btnCalendar);
         btnTimer = findViewById(R.id.btnTimer);
         btnStationManager = findViewById(R.id.btnStationManager);
         btnSettings = findViewById(R.id.btnSettings);
@@ -130,6 +131,7 @@ public class MainActivity extends AppCompatActivity {
         btnSave.setOnClickListener(v -> saveTrip());
         btnHistory.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, HistoryActivity.class)));
         btnStats.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, StatsActivity.class)));
+        btnCalendar.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, CalendarActivity.class)));
         btnStationManager.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, StationManagerActivity.class)));
 
         btnExport.setOnClickListener(v -> startExport());

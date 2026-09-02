@@ -1,0 +1,352 @@
+package com.example.traintracker;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.util.AttributeSet;
+import android.util.TypedValue;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * A year-agnostic calendar: 1 January through 31 December, with no year attached.
+ * Every day of the year is drawn as a dot whose size and brightness encode how many trips were
+ * ever logged on that calendar day, counted across all the years present in the database.
+ *
+ * <p>Because the view is year-agnostic there is no meaningful weekday alignment (1 March falls on
+ * a different weekday every year), so each month is simply laid out seven days per row starting at
+ * day 1. February always keeps a 29th slot so trips logged on a leap day are never dropped.</p>
+ */
+public class YearCalendarView extends View {
+
+    /** Notified when the user taps a day cell. {@code month} is 0-based, {@code day} is 1-based. */
+    public interface OnDayClickListener {
+        void onDayClick(int month, int day, int count);
+    }
+
+    /** Days drawn per month. February keeps 29 so leap-day trips still have a cell. */
+    public static final int[] DAYS_IN_MONTH = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+
+    private static final int COLUMNS = 7;
+    private static final int LEVELS = 5;
+
+    // Sequential single-hue ramp read against the dark app surface: "no travel" recedes into the
+    // background and each further level steps lighter, so lightness rises with the count.
+    private final int[] levelColors = new int[LEVELS + 1];
+    private int colorEmptyText;
+    private int colorInkOnDark;
+    private int colorInkOnLight;
+    private int colorMonthTitle;
+    private int colorMonthSub;
+    private int colorToday;
+    private int colorSelected;
+
+    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dayTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint monthTitlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint monthSubPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private int[][] counts = new int[12][];
+    private int maxCount = 0;
+
+    private final String[] monthNames = new String[12];
+    private final String[] monthSummaries = new String[12];
+
+    private int selectedMonth = -1;
+    private int selectedDay = -1;
+    private int todayMonth = -1;
+    private int todayDay = -1;
+
+    // Layout metrics, recomputed whenever the width changes.
+    private float contentLeft;
+    private float cellWidth;
+    private float cellHeight;
+    private float monthHeaderHeight;
+    private float monthGap;
+    private final float[] monthTop = new float[12];
+    private int totalHeight;
+
+    private float downX;
+    private float downY;
+    private int touchSlop;
+    private OnDayClickListener listener;
+
+    public YearCalendarView(Context context) {
+        super(context);
+        init();
+    }
+
+    public YearCalendarView(Context context, @Nullable AttributeSet attrs) {
+        super(context, attrs);
+        init();
+    }
+
+    public YearCalendarView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+        init();
+    }
+
+    private void init() {
+        levelColors[0] = getColorCompat(R.color.cal_level_0);
+        levelColors[1] = getColorCompat(R.color.cal_level_1);
+        levelColors[2] = getColorCompat(R.color.cal_level_2);
+        levelColors[3] = getColorCompat(R.color.cal_level_3);
+        levelColors[4] = getColorCompat(R.color.cal_level_4);
+        levelColors[5] = getColorCompat(R.color.cal_level_5);
+        colorEmptyText = getColorCompat(R.color.cal_empty_text);
+        colorInkOnDark = getColorCompat(R.color.cal_ink_on_dark);
+        colorInkOnLight = getColorCompat(R.color.cal_ink_on_light);
+        colorMonthTitle = getColorCompat(R.color.accent_blue);
+        colorMonthSub = getColorCompat(R.color.text_secondary);
+        colorToday = getColorCompat(R.color.cal_today_ring);
+        colorSelected = getColorCompat(R.color.cal_selected_ring);
+
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeWidth(dp(2f));
+
+        dayTextPaint.setTextAlign(Paint.Align.CENTER);
+
+        monthTitlePaint.setColor(colorMonthTitle);
+        monthTitlePaint.setFakeBoldText(true);
+        monthTitlePaint.setTextSize(sp(16f));
+
+        monthSubPaint.setColor(colorMonthSub);
+        monthSubPaint.setTextAlign(Paint.Align.RIGHT);
+        monthSubPaint.setTextSize(sp(12f));
+
+        monthHeaderHeight = dp(34f);
+        monthGap = dp(12f);
+        touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+
+        for (int m = 0; m < 12; m++) {
+            counts[m] = new int[DAYS_IN_MONTH[m]];
+            monthNames[m] = String.valueOf(m + 1);
+        }
+        setClickable(true);
+    }
+
+    private int getColorCompat(int resId) {
+        return getResources().getColor(resId, getContext().getTheme());
+    }
+
+    private float dp(float value) {
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
+                getResources().getDisplayMetrics());
+    }
+
+    private float sp(float value) {
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value,
+                getResources().getDisplayMetrics());
+    }
+
+    /**
+     * Supplies the travel counts for every day of the year.
+     *
+     * @param counts one array per month, each sized to match {@link #DAYS_IN_MONTH}, holding the
+     *               number of trips logged on that calendar day across every year on record.
+     */
+    public void setCounts(int[][] counts) {
+        this.counts = counts;
+        this.maxCount = 0;
+        for (int m = 0; m < 12; m++) {
+            for (int d = 0; d < DAYS_IN_MONTH[m]; d++) {
+                if (counts[m][d] > maxCount) maxCount = counts[m][d];
+            }
+        }
+        invalidate();
+    }
+
+    public void setMonthNames(String[] names) {
+        System.arraycopy(names, 0, this.monthNames, 0, 12);
+        invalidate();
+    }
+
+    /** Caption drawn at the right of each month header; a null or empty entry draws nothing. */
+    public void setMonthSummaries(String[] summaries) {
+        System.arraycopy(summaries, 0, this.monthSummaries, 0, 12);
+        invalidate();
+    }
+
+    /** Marks today's calendar day with a ring, whichever year it happens to be. */
+    public void setToday(int month, int day) {
+        this.todayMonth = month;
+        this.todayDay = day;
+        invalidate();
+    }
+
+    public void setSelectedDay(int month, int day) {
+        this.selectedMonth = month;
+        this.selectedDay = day;
+        invalidate();
+    }
+
+    public void setOnDayClickListener(OnDayClickListener listener) {
+        this.listener = listener;
+    }
+
+    public int getMaxCount() {
+        return maxCount;
+    }
+
+    /** Colour used for a given intensity level, so a legend can be built from the same ramp. */
+    public int getLevelColor(int level) {
+        return levelColors[Math.max(0, Math.min(LEVELS, level))];
+    }
+
+    /** Y offset of a month's header inside this view, for scroll-to-month jumps. */
+    public int getMonthTop(int month) {
+        if (month < 0 || month > 11) return 0;
+        return Math.round(monthTop[month]);
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int width = MeasureSpec.getSize(widthMeasureSpec);
+        computeMetrics(width);
+        setMeasuredDimension(width, totalHeight);
+    }
+
+    private void computeMetrics(int width) {
+        int usable = width - getPaddingLeft() - getPaddingRight();
+        // Cap the grid on wide screens so the dots stay dot-sized instead of ballooning.
+        float contentWidth = Math.min(usable, dp(440f));
+        contentLeft = getPaddingLeft() + (usable - contentWidth) / 2f;
+        cellWidth = contentWidth / COLUMNS;
+        cellHeight = cellWidth * 0.94f;
+
+        float y = getPaddingTop();
+        for (int m = 0; m < 12; m++) {
+            monthTop[m] = y;
+            y += monthHeaderHeight + rowsIn(m) * cellHeight + monthGap;
+        }
+        totalHeight = Math.round(y + getPaddingBottom());
+    }
+
+    private static int rowsIn(int month) {
+        return (DAYS_IN_MONTH[month] + COLUMNS - 1) / COLUMNS;
+    }
+
+    @Override
+    protected void onDraw(@NonNull Canvas canvas) {
+        Rect clip = canvas.getClipBounds();
+
+        dayTextPaint.setTextSize(Math.min(sp(12f), cellHeight * 0.30f));
+        Paint.FontMetrics dayMetrics = dayTextPaint.getFontMetrics();
+        float dayBaselineShift = -(dayMetrics.ascent + dayMetrics.descent) / 2f;
+
+        for (int m = 0; m < 12; m++) {
+            float top = monthTop[m];
+            float bottom = top + monthHeaderHeight + rowsIn(m) * cellHeight;
+            // Skip months scrolled fully out of view.
+            if (bottom < clip.top || top > clip.bottom) continue;
+
+            float titleBaseline = top + monthHeaderHeight - dp(10f);
+            canvas.drawText(monthNames[m], contentLeft + dp(4f), titleBaseline, monthTitlePaint);
+            String summary = monthSummaries[m];
+            if (summary != null && !summary.isEmpty()) {
+                canvas.drawText(summary, contentLeft + cellWidth * COLUMNS - dp(4f), titleBaseline,
+                        monthSubPaint);
+            }
+
+            float gridTop = top + monthHeaderHeight;
+            for (int day = 1; day <= DAYS_IN_MONTH[m]; day++) {
+                int index = day - 1;
+                float cx = contentLeft + (index % COLUMNS) * cellWidth + cellWidth / 2f;
+                float cy = gridTop + (index / COLUMNS) * cellHeight + cellHeight / 2f;
+
+                int level = levelFor(counts[m][index]);
+                float radius = radiusFor(level);
+
+                fillPaint.setColor(levelColors[level]);
+                canvas.drawCircle(cx, cy, radius, fillPaint);
+
+                if (m == todayMonth && day == todayDay) {
+                    strokePaint.setColor(colorToday);
+                    canvas.drawCircle(cx, cy, radius + dp(3f), strokePaint);
+                }
+                if (m == selectedMonth && day == selectedDay) {
+                    strokePaint.setColor(colorSelected);
+                    canvas.drawCircle(cx, cy, radius + dp(3f), strokePaint);
+                }
+
+                dayTextPaint.setColor(inkFor(level));
+                canvas.drawText(String.valueOf(day), cx, cy + dayBaselineShift, dayTextPaint);
+            }
+        }
+    }
+
+    /**
+     * Buckets a raw trip count into one of five intensity levels. Below six trips the count maps
+     * straight onto a level so the scale stays literal; above that it is spread linearly over the
+     * observed range, so one outlier day cannot flatten everything else into the first step.
+     */
+    private int levelFor(int count) {
+        if (count <= 0) return 0;
+        if (maxCount <= LEVELS) return Math.min(count, LEVELS);
+        return 1 + (int) Math.floor((count - 1) * (LEVELS - 1.0) / (maxCount - 1.0));
+    }
+
+    /** The dot also grows with the level, so the count never rests on colour alone. */
+    private float radiusFor(int level) {
+        if (level == 0) return cellHeight * 0.27f;
+        float min = cellHeight * 0.30f;
+        float max = cellHeight * 0.42f;
+        return min + (max - min) * (level - 1) / (float) (LEVELS - 1);
+    }
+
+    private int inkFor(int level) {
+        if (level == 0) return colorEmptyText;
+        // The two darkest ramp steps carry light text; the lighter steps carry dark text.
+        return level <= 2 ? colorInkOnDark : colorInkOnLight;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = event.getX();
+                downY = event.getY();
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (Math.abs(event.getX() - downX) <= touchSlop
+                        && Math.abs(event.getY() - downY) <= touchSlop
+                        && hitTest(event.getX(), event.getY())) {
+                    performClick();
+                }
+                return true;
+            default:
+                return super.onTouchEvent(event);
+        }
+    }
+
+    @Override
+    public boolean performClick() {
+        return super.performClick();
+    }
+
+    private boolean hitTest(float x, float y) {
+        if (listener == null) return false;
+        for (int m = 0; m < 12; m++) {
+            float gridTop = monthTop[m] + monthHeaderHeight;
+            float gridBottom = gridTop + rowsIn(m) * cellHeight;
+            if (y < gridTop || y >= gridBottom) continue;
+
+            int col = (int) Math.floor((x - contentLeft) / cellWidth);
+            if (col < 0 || col >= COLUMNS) return false;
+            int row = (int) Math.floor((y - gridTop) / cellHeight);
+            int day = row * COLUMNS + col + 1;
+            if (day < 1 || day > DAYS_IN_MONTH[m]) return false;
+
+            setSelectedDay(m, day);
+            listener.onDayClick(m, day, counts[m][day - 1]);
+            return true;
+        }
+        return false;
+    }
+}

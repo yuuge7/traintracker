@@ -9,7 +9,7 @@
     <string name="vulcana_pandele">Vulcana-Pandele</string>
     <string name="pietrosita">Pietroşiţa</string>
 
-    <string name="lbl_january">Ianuarie"</string>
+    <string name="lbl_january">Ianuarie</string>
     <string name="lbl_february">Februarie</string>
     <string name="lbl_march">Martie</string>
     <string name="lbl_april">Aprilie</string>
@@ -91,4 +91,32 @@
     <string name="stats_km">%1$d km</string>
     <string name="stats_time">%1$dh %2$dm</string>
     <string name="stats_zero_min">0 min</string>
+
+    <string name="btn_calendar">Calendar</string>
+    <string name="cal_title">Calendarul Anului</string>
+    <string name="cal_subtitle">1 ianuarie – 31 decembrie, indiferent de an</string>
+    <string name="cal_stat_days_label">zile din an în care ai călătorit</string>
+    <string name="cal_stat_detail">%1$s · %2$s · %3$d km</string>
+    <string name="cal_stat_busiest">Ziua de vârf: %1$d %2$s — %3$s</string>
+    <string name="cal_stat_empty">Nicio călătorie salvată încă.</string>
+    <string name="cal_month_summary">%1$s · %2$s</string>
+
+    <!-- Romanian number agreement: one, plain plural, and the "de" plural used from 20 upwards. -->
+    <string name="cal_count_plain">%1$d %2$s</string>
+    <string name="cal_count_de">%1$d de %2$s</string>
+    <string name="cal_noun_trip_one">cursă</string>
+    <string name="cal_noun_trip_many">curse</string>
+    <string name="cal_noun_day_one">zi</string>
+    <string name="cal_noun_day_many">zile</string>
+    <string name="cal_noun_year_one">an</string>
+    <string name="cal_noun_year_many">ani</string>
+    <string name="cal_legend_label">Călătorii într-o zi</string>
+    <string name="cal_legend_less">puține</string>
+    <string name="cal_legend_more">multe</string>
+    <string name="cal_legend_today">azi</string>
+    <string name="cal_day_title">%1$d %2$s</string>
+    <string name="cal_day_summary">%1$s · %2$d km · %3$s</string>
+    <string name="cal_day_years">Ani: %1$s</string>
+    <string name="cal_day_none">Nu ai călătorit niciodată în această zi.</string>
+    <string name="dialog_btn_close">Închide</string>
 </resources>
