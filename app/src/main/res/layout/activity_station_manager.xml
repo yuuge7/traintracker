@@ -2,94 +2,96 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/app_background"
-    android:fillViewport="true">
+    android:fitsSystemWindows="true"
+    android:background="@color/ground"
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="@dimen/gutter"
+        android:paddingEnd="@dimen/gutter"
+        android:paddingTop="@dimen/space_5"
+        android:paddingBottom="@dimen/space_6">
 
         <TextView
-            android:layout_width="match_parent"
+            style="@style/Text.Display"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="1. Adaugă o Stație Nouă"
-            android:textStyle="bold"
-            android:textSize="18sp"
-            android:textColor="@color/text_primary"
-            android:layout_marginBottom="8dp"/>
+            android:text="@string/stations_title" />
+
+        <TextView
+            style="@style/Text.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_5"
+            android:text="@string/stations_add_label" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_2"
             android:orientation="horizontal">
 
             <EditText
                 android:id="@+id/etNewStation"
+                style="@style/Field.Well"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="@dimen/field_height"
                 android:layout_weight="1"
-                android:hint="Nume"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary"
-                android:backgroundTint="@color/accent_blue"
-                android:inputType="text"
-                android:maxLines="1" />
+                android:hint="@string/stations_add_hint"
+                android:textSize="15sp"
+                android:inputType="textCapWords"
+                android:maxLines="1"
+                android:importantForAutofill="no" />
 
-            <Button
+            <TextView
                 android:id="@+id/btnAddStation"
+                style="@style/Action.Secondary"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Adaugă" />
+                android:layout_height="@dimen/field_height"
+                android:layout_marginStart="@dimen/space_2"
+                android:minWidth="96dp"
+                android:gravity="center"
+                android:text="@string/stations_add_action" />
         </LinearLayout>
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="@color/text_secondary"
-            android:layout_marginTop="24dp"
-            android:layout_marginBottom="24dp"/>
+            android:layout_marginTop="@dimen/space_6"
+            android:layout_marginBottom="@dimen/space_5"
+            android:background="@color/rule" />
 
         <TextView
-            android:layout_width="match_parent"
+            style="@style/Text.Label"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="2. Setează Distanțele (Km)"
-            android:textStyle="bold"
-            android:textSize="18sp"
-            android:textColor="@color/text_primary"
-            android:layout_marginBottom="8dp"/>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Selectează stația de referință:"
-            android:textColor="@color/text_primary"
-            android:layout_marginBottom="4dp"/>
+            android:text="@string/stations_distances_label" />
 
         <Spinner
             android:id="@+id/spinnerBaseStation"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:backgroundTint="@color/text_secondary"
-            android:layout_marginBottom="16dp"/>
+            android:layout_height="@dimen/field_height"
+            android:layout_marginTop="@dimen/space_2"
+            android:background="@drawable/spinner_bg" />
 
         <LinearLayout
             android:id="@+id/layoutDistancesContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:layout_marginBottom="16dp">
-        </LinearLayout>
+            android:layout_marginTop="@dimen/space_3" />
 
-        <Button
+        <TextView
             android:id="@+id/btnSaveAllDistances"
+            style="@style/Action.Primary"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:text="Salvează Toate Distanțele"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#8E24AA"
-            android:layout_marginBottom="20dp"/>
-
+            android:layout_height="@dimen/action_height"
+            android:layout_marginTop="@dimen/space_5"
+            android:gravity="center"
+            android:text="@string/stations_save_action" />
     </LinearLayout>
 </ScrollView>

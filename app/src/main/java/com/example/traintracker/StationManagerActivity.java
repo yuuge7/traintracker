@@ -1,13 +1,11 @@
 package com.example.traintracker;
 
-import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
@@ -26,7 +24,7 @@ public class StationManagerActivity extends AppCompatActivity {
 
     TrainDao trainDao;
     EditText etNewStation;
-    Button btnAddStation, btnSaveAllDistances;
+    TextView btnAddStation, btnSaveAllDistances;
     Spinner spinnerBaseStation;
     LinearLayout layoutDistancesContainer;
 
@@ -61,7 +59,7 @@ public class StationManagerActivity extends AppCompatActivity {
         btnAddStation.setOnClickListener(v -> {
             String newStation = etNewStation.getText().toString().trim();
             if (newStation.isEmpty()) {
-                Toast.makeText(this, "Introdu un nume de stație!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.stations_msg_empty_name, Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -69,11 +67,11 @@ public class StationManagerActivity extends AppCompatActivity {
             long id = trainDao.insertStation(station);
             boolean success = id != -1;
             if (success) {
-                Toast.makeText(this, "Stație adăugată cu succes!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.stations_msg_added, Toast.LENGTH_SHORT).show();
                 etNewStation.setText("");
                 loadStationsIntoSpinner(newStation);
             } else {
-                Toast.makeText(this, "Stația există deja în listă!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.stations_msg_duplicate, Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -96,9 +94,9 @@ public class StationManagerActivity extends AppCompatActivity {
             }
 
             if (savedCount > 0) {
-                Toast.makeText(this, savedCount + " distanțe au fost salvate!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.stations_msg_saved, savedCount), Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(this, "Nu ai completat nicio distanță nouă.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.stations_msg_none_filled, Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -139,35 +137,39 @@ public class StationManagerActivity extends AppCompatActivity {
 
         List<String> allStations = getCombinedStations();
 
-        int textColorPrimary = ContextCompat.getColor(this, R.color.text_primary);
-        int textColorSecondary = ContextCompat.getColor(this, R.color.text_secondary);
+        int inkPrimary = ContextCompat.getColor(this, R.color.ink);
+        int inkFaint = ContextCompat.getColor(this, R.color.ink_faint);
 
         for (String otherStation : allStations) {
             if (otherStation.equals(baseStation)) continue;
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(0, 16, 0, 16);
+            row.setPadding(0, dpToPx(6), 0, dpToPx(6));
             row.setGravity(Gravity.CENTER_VERTICAL);
 
             TextView tvStation = new TextView(this);
             tvStation.setText(otherStation);
             tvStation.setTextSize(16f);
-            tvStation.setTextColor(textColorPrimary);
+            tvStation.setTypeface(android.graphics.Typeface.create("sans-serif-condensed",
+                    android.graphics.Typeface.BOLD));
+            tvStation.setTextColor(inkPrimary);
 
             LinearLayout.LayoutParams tvParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             tvStation.setLayoutParams(tvParams);
 
             EditText etKm = new EditText(this);
-            etKm.setHint("Km");
+            etKm.setHint(R.string.lbl_km);
             etKm.setInputType(InputType.TYPE_CLASS_NUMBER);
             etKm.setGravity(Gravity.CENTER);
 
-            etKm.setTextColor(textColorPrimary);
-            etKm.setHintTextColor(textColorSecondary);
-            etKm.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.accent_blue)));
+            etKm.setTextColor(inkPrimary);
+            etKm.setHintTextColor(inkFaint);
+            etKm.setTypeface(android.graphics.Typeface.MONOSPACE);
+            etKm.setBackgroundResource(R.drawable.bg_well);
+            etKm.setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(8));
 
-            LinearLayout.LayoutParams etParams = new LinearLayout.LayoutParams(dpToPx(80), LinearLayout.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams etParams = new LinearLayout.LayoutParams(dpToPx(88), dpToPx(48));
             etKm.setLayoutParams(etParams);
 
             // INTEGRARE DE PRECOMPLETARE CORECTĂ (Verifică DB + Fallback pe Hardcoded)

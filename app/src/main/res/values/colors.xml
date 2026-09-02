@@ -1,35 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="purple_200">#BB86FC</color>
-    <color name="purple_500">#6200EE</color>
-    <color name="purple_700">#3700B3</color>
-    <color name="teal_200">#03DAC5</color>
-    <color name="teal_700">#018786</color>
+<!--
+  Light palette: "ticket stock". Grey-buff board for the ground, lighter paper for raised
+  surfaces, and a darker well for anything you type into, so inputs read as cut into the page
+  rather than floating above it. Values here are the light mode; values-night/colors.xml
+  carries the dark mode, role for role.
 
-    <color name="black">#FFFFFF</color>
-    <color name="white">#121212</color>
-    <color name="app_background">#121212</color>
-    <color name="card_background">#2D2D2D</color>
-    <color name="text_primary">#E0E0E0</color>
-    <color name="text_secondary">#AAAAAA</color>
-    <color name="accent_blue">#64B5F6</color>
-    <color name="accent_green">#81C784</color>
+  The one saturated colour in the app is `live`. It has exactly one meaning: now. A journey
+  being timed, and today's date on the calendar. If it ever marks a heading, a tab or a
+  primary button, the ration is broken and the colour stops meaning anything.
+-->
+<resources>
+
+    <!-- Surfaces -->
+    <color name="ground">#DEDCD6</color>
+    <color name="surface">#EFEEE9</color>
+    <color name="well">#D3D0C9</color>
+    <color name="rule">#C0BCB3</color>
+    <color name="rule_strong">#A8A399</color>
+
+    <!-- Ink -->
+    <color name="ink">#181B1F</color>
+    <color name="ink_dim">#5C626A</color>
+    <color name="ink_faint">#8B9098</color>
+
+    <!-- The primary action: the strongest neutral on the screen, never the accent. -->
+    <color name="fill_action">#181B1F</color>
+    <color name="on_fill_action">#EFEEE9</color>
+
+    <!-- Reserved: now. Nothing else. -->
+    <color name="live">#B3302A</color>
+    <color name="live_quiet">#8E2723</color>
 
     <!--
-      Sequential ramp for the year calendar, stepped for the dark app surface: level 0 means
-      "never travelled" and recedes toward the background, then each level steps lighter as the
-      trip count rises. One hue only, lightness strictly increasing with magnitude.
+      Calendar density ramp: achromatic, because the magnitude channel here is lightness.
+      Step 0 sits just off the ground and means "never travelled"; each step moves toward ink.
     -->
-    <color name="cal_level_0">#23272B</color>
-    <color name="cal_level_1">#184F95</color>
-    <color name="cal_level_2">#256ABF</color>
-    <color name="cal_level_3">#3987E5</color>
-    <color name="cal_level_4">#6DA7EC</color>
-    <color name="cal_level_5">#9EC5F4</color>
+    <color name="cal_level_0">#DAD8D2</color>
+    <color name="cal_level_1">#B4B0A7</color>
+    <color name="cal_level_2">#928E85</color>
+    <color name="cal_level_3">#706C64</color>
+    <color name="cal_level_4">#4E4B45</color>
+    <color name="cal_level_5">#2A2825</color>
 
-    <color name="cal_empty_text">#6B7280</color>
-    <color name="cal_ink_on_dark">#FFFFFF</color>
-    <color name="cal_ink_on_light">#0D2136</color>
-    <color name="cal_today_ring">#FFB74D</color>
-    <color name="cal_selected_ring">#FFFFFF</color>
+    <!-- Ink for the low and high halves of that ramp, which invert between modes. -->
+    <color name="cal_ink_low">#181B1F</color>
+    <color name="cal_ink_high">#EFEEE9</color>
+    <color name="cal_empty_ink">#A3A69F</color>
+
+    <!--
+      Legacy names kept so any surface not yet migrated still lands on the new palette
+      instead of the old blue. Prefer the semantic names above in new work.
+    -->
+    <color name="app_background">@color/ground</color>
+    <color name="card_background">@color/surface</color>
+    <color name="text_primary">@color/ink</color>
+    <color name="text_secondary">@color/ink_dim</color>
+    <color name="accent_blue">@color/ink</color>
+    <color name="accent_green">@color/ink_dim</color>
+
+    <color name="black">#000000</color>
+    <color name="white">#FFFFFF</color>
 </resources>

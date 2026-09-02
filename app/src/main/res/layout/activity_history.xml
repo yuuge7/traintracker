@@ -2,71 +2,122 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:background="@color/ground">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:orientation="vertical"
+        android:paddingStart="@dimen/gutter"
+        android:paddingEnd="@dimen/gutter"
+        android:paddingTop="@dimen/space_5"
+        android:paddingBottom="@dimen/space_3">
+
+        <TextView
+            style="@style/Text.Display"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_history" />
 
         <EditText
             android:id="@+id/etSearch"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+            style="@style/Field.Well"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/field_height"
+            android:layout_marginTop="@dimen/space_4"
             android:hint="@string/search_hint"
-            android:drawableStart="@android:drawable/ic_menu_search"
-            android:drawablePadding="8dp"
-            android:padding="12dp"
-            android:background="@android:drawable/edit_text"
+            android:textSize="15sp"
             android:maxLines="1"
             android:singleLine="true"
-            android:textColor="@android:color/black"
-            android:textColorHint="@android:color/darker_gray" />
+            android:inputType="text"
+            android:importantForAutofill="no" />
 
-        <Button
-            android:id="@+id/btnSortDistance"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Km ↕️"
-            android:layout_marginStart="4dp"
-            android:padding="8dp"
-            android:minWidth="0dp"
-            android:backgroundTint="#2196F3"
-            android:textColor="#FFFFFF"/>
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/space_3"
+            android:gravity="center_vertical">
 
-        <Button
-            android:id="@+id/btnSortDuration"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Min ↕️"
-            android:layout_marginStart="4dp"
-            android:padding="8dp"
-            android:minWidth="0dp"
-            android:backgroundTint="#FF9800"
-            android:textColor="#FFFFFF"/>
+            <TextView
+                android:id="@+id/tvFilterStats"
+                style="@style/Data.Medium"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/btnSortDistance"
+                style="@style/Text.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/touch_min"
+                android:minWidth="72dp"
+                android:gravity="center"
+                android:background="@drawable/bg_chip"
+                android:textColor="@color/chip_ink"
+                android:text="@string/sort_distance" />
+
+            <TextView
+                android:id="@+id/btnSortDuration"
+                style="@style/Text.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/touch_min"
+                android:layout_marginStart="@dimen/space_2"
+                android:minWidth="72dp"
+                android:gravity="center"
+                android:background="@drawable/bg_chip"
+                android:textColor="@color/chip_ink"
+                android:text="@string/sort_duration" />
+        </LinearLayout>
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tvFilterStats"
+    <View
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Total: 0 km"
-        android:textAlignment="center"
-        android:textStyle="bold"
-        android:textSize="16sp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp"
-        android:textColor="@android:color/holo_blue_dark" />
+        android:layout_height="1dp"
+        android:background="@color/rule" />
 
-    <ListView
-        android:id="@+id/listViewHistory"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:divider="@android:color/darker_gray"
-        android:dividerHeight="1dp" />
+        android:layout_weight="1">
 
+        <ListView
+            android:id="@+id/listViewHistory"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:scrollbars="none" />
+
+        <!-- Empty and no-results share this block; the copy changes, not the layout. -->
+        <LinearLayout
+            android:id="@+id/layoutEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:visibility="gone"
+            android:paddingStart="@dimen/space_8"
+            android:paddingEnd="@dimen/space_8">
+
+            <TextView
+                android:id="@+id/tvEmptyTitle"
+                style="@style/Text.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/tvEmptyBody"
+                style="@style/Text.Body.Dim"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp" />
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>

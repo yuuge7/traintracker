@@ -42,13 +42,17 @@ public class TripAdapter extends ArrayAdapter<Trip> {
         }
         TextView tvRoute = convertView.findViewById(R.id.tvRoute);
         TextView tvDetails = convertView.findViewById(R.id.tvDetails);
+        TextView tvTimes = convertView.findViewById(R.id.tvTimes);
         TextView tvKm = convertView.findViewById(R.id.tvKm);
         TextView tvDuration = convertView.findViewById(R.id.tvDuration);
+        TextView tvSpeed = convertView.findViewById(R.id.tvSpeed);
 
         tvRoute.setText(trip.route);
-        tvDetails.setText(trip.details);
+        tvDetails.setText(trip.metaText);
+        tvTimes.setText(trip.timesText);
         tvKm.setText(trip.kmFormatted);
         tvDuration.setText(trip.durationText);
+        tvSpeed.setText(trip.speedText);
 
         return convertView;
     }

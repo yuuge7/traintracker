@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">TrainTracker</string>
 
+    <!-- The corridor. -->
     <string name="bucuresti">București Nord</string>
     <string name="targoviste">Târgoviște</string>
     <string name="titu">Titu</string>
@@ -21,87 +22,153 @@
     <string name="lbl_october">Octombrie</string>
     <string name="lbl_november">Noiembrie</string>
     <string name="lbl_december">Decembrie</string>
-    <string name="lbl_all_year">Tot Anul</string>
-    <string name="lbl_total_year">Total %1$d:\n%2$d km  |  %3$dh %4$dm</string>
-    <string name="lbl_manual_mode">Adăugare Manuală</string>
-    <string name="lbl_date">Data Călătoriei:</string>
-    <string name="lbl_from">De la:</string>
-    <string name="lbl_to">Până la:</string>
-    <string name="hint_train_number">Număr Tren</string>
-    <string name="lbl_backup">Backup Date</string>
-    <string name="lbl_stats_title">Statistici</string>
-    <string name="lbl_history_title">Istoric Călătorii</string>
-    <string name="lbl_details">Detalii</string>
-    <string name="lbl_route">Ruta</string>
-    <string name="lbl_km">km</string>
-    <string name="lbl_min">min</string>
-    <string name="lbl_year"></string>
+    <string name="lbl_all_year">Tot anul</string>
 
-    <string name="btn_start_timer">Start Cronometru</string>
-    <string name="btn_stop_timer">Stop Cronometru</string>
-    <string name="btn_save_trip">Salvează Călătoria</string>
-    <string name="btn_save_manual">Salvează Manual</string>
-    <string name="btn_select_date">Alege Data</string>
-    <string name="btn_date_format">Dată: %1$s</string>
-    <string name="btn_time_start">Ora Plecare</string>
-    <string name="btn_time_end">Ora Sosire</string>
+    <!-- Log screen -->
+    <string name="lbl_ytd">Total</string>
+    <string name="lbl_ytd_year">Total %1$d</string>
+    <string name="lbl_live">În curs</string>
+    <string name="mode_timer">Cronometru</string>
+    <string name="mode_manual">Manual</string>
+    <string name="lbl_class">Clasă</string>
+    <string name="lbl_train_number">Număr tren</string>
+    <string name="lbl_date">Data</string>
+    <string name="lbl_departure">Plecare</string>
+    <string name="lbl_arrival">Sosire</string>
+    <string name="action_swap">Schimbă sensul</string>
+
+    <string name="class_r">R</string>
+    <string name="class_re">R-E</string>
+    <string name="class_ir">IR</string>
+    <string name="class_ic">IC</string>
+    <string name="class_irn">IRN</string>
+
+    <string name="placeholder_km">0 km</string>
+    <string name="placeholder_time">0h 0m</string>
+    <string name="placeholder_elapsed">00:00:00</string>
+    <string name="placeholder_time_empty">--:--</string>
+
+    <string name="route_distance">%1$d km</string>
+    <string name="route_distance_unknown">Distanță nesetată</string>
+    <string name="pick_origin">De unde pleci</string>
+    <string name="pick_destination">Unde ajungi</string>
+
+    <!-- The preview line above Save: what gets filed, including the average speed. -->
+    <string name="record_preview">%1$s %2$s · %3$d km · %4$d min · %5$d km/h</string>
+    <string name="record_preview_no_speed">%1$s %2$s · %3$d km · %4$d min</string>
+    <string name="record_preview_partial">%1$s %2$s · %3$d km</string>
+    <string name="record_preview_empty">Completează cursa ca s-o poți salva</string>
+
+    <string name="hint_train_number">ex. 1592</string>
+
+    <string name="btn_start_timer">Pornește cronometrul</string>
+    <string name="btn_stop_timer">Oprește cronometrul</string>
+    <string name="btn_save_trip">Salvează cursa</string>
     <string name="btn_history">Istoric</string>
     <string name="btn_stats">Statistici</string>
+    <string name="btn_calendar">Calendar</string>
+    <string name="btn_stations">Stații</string>
     <string name="btn_export">Exportă</string>
     <string name="btn_import">Importă</string>
-    <string name="btn_regio">R</string>
-    <string name="btn_regioexpress">R-E</string>
+    <string name="btn_settings">Setări</string>
 
-    <string name="msg_timer_started">Cronometru pornit!</string>
-    <string name="msg_saved">Salvat!</string>
-    <string name="msg_deleted">Călătorie ștearsă!</string>
-    <string name="msg_error_train_num">Introdu nr tren!</string>
-    <string name="msg_error_stations">Stații identice!</string>
-    <string name="msg_error_select_times">Selectează ambele ore (Plecare/Sosire)!</string>
-    <string name="msg_error_invalid_time">Ora de sosire invalidă!</string>
-    <string name="msg_error_stop_timer">Oprește cronometrul întâi!</string>
-    <string name="msg_error_use_timer">Folosește cronometrul!</string>
-    <string name="msg_error_unknown_route">Ruta necunoscută!</string>
-    <string name="msg_error_arrival_before_departure">Eroare: Sosirea e înaintea plecării!</string>
-    <string name="msg_duration_calc">Durată: %1$d min</string>
-    <string name="msg_duration_calc_manual">Durată calculată: %1$d min</string>
-    <string name="msg_set_times">Setează orele...</string>
+    <!-- Feedback. Errors say what happened and what to do next. -->
+    <string name="msg_timer_started">Cronometru pornit</string>
+    <string name="msg_saved">Cursă salvată</string>
+    <string name="msg_deleted">Cursă ștearsă</string>
+    <string name="msg_error_train_num">Adaugă numărul trenului</string>
+    <string name="msg_error_stations">Alege două stații diferite</string>
+    <string name="msg_error_select_times">Alege ora de plecare și ora de sosire</string>
+    <string name="msg_error_invalid_time">Ora de sosire nu poate fi înaintea celei de plecare</string>
+    <string name="msg_error_stop_timer">Oprește cronometrul înainte să salvezi</string>
+    <string name="msg_error_use_timer">Pornește cronometrul, sau treci pe Manual pentru o cursă din trecut</string>
+    <string name="msg_error_unknown_route">Nu am distanța pentru ruta asta. Adaug-o din Stații.</string>
+    <string name="msg_duration_calc">%1$d min</string>
+    <string name="msg_set_times">Alege orele</string>
 
-    <string name="msg_no_export_data">Nu există date de exportat!</string>
-    <string name="msg_backup_success">Backup salvat cu succes!</string>
-    <string name="msg_export_error">Eroare la export: %1$s</string>
+    <string name="msg_no_export_data">Nu ai încă nicio cursă de exportat</string>
+    <string name="msg_backup_success">Backup salvat</string>
+    <string name="msg_export_error">Exportul nu a reușit: %1$s</string>
     <string name="msg_select_db">Alege fișierul .db de backup</string>
-    <string name="msg_import_success">Import reușit! Aplicația se va reîncărca.</string>
-    <string name="msg_import_error">Eroare la import (Fișier invalid?)</string>
+    <string name="msg_import_success">Import reușit</string>
+    <string name="msg_import_error">Fișierul nu este un backup valid</string>
+    <string name="msg_import_failed">Importul nu a reușit: %1$s</string>
 
-    <string name="dialog_delete_title">Șterge Călătoria</string>
-    <string name="dialog_delete_msg">Ești sigur că vrei să ștergi cursa:\n%1$s (%2$s)?</string>
-    <string name="dialog_btn_yes">DA, Șterge</string>
-    <string name="dialog_btn_no">Nu</string>
+    <string name="dialog_delete_title">Ștergi cursa?</string>
+    <string name="dialog_delete_msg">%1$s (%2$s) dispare din istoric și din totaluri.</string>
+    <string name="dialog_btn_yes">Șterge</string>
+    <string name="dialog_btn_no">Renunță</string>
+    <string name="dialog_btn_close">Închide</string>
+    <string name="dialog_btn_save">Salvează</string>
+    <string name="dialog_btn_cancel">Renunță</string>
 
-    <string name="widget_ready">Pregătit</string>
-    <string name="widget_running">Călătorie în curs...</string>
+    <string name="dialog_import_title">Înlocuiești toate datele?</string>
+    <string name="dialog_import_msg">Importul șterge cursele și stațiile de acum și le pune pe cele din backup.</string>
+    <string name="dialog_import_confirm">Importă</string>
+
+    <string name="dialog_settings_title">Ani afișați</string>
+    <string name="dialog_settings_msg">Arată istoricul și statisticile începând cu anul de mai jos. Lasă gol ca să le vezi pe toate.</string>
+
+    <string name="dialog_timer_running_title">Pornești un cronometru nou?</string>
+    <string name="dialog_timer_running_msg">Ai %1$d min cronometrate și nesalvate. Se pierd dacă pornești altul.</string>
+    <string name="dialog_timer_running_confirm">Pornește oricum</string>
+
+    <string name="dialog_edit_title">Editează cursa</string>
+    <string name="dialog_station_title">Alege stația</string>
+
+    <!-- Widget -->
+    <string name="widget_ready">Gata de plecare</string>
+    <string name="widget_running">Cursă în curs</string>
     <string name="widget_btn_start">Start</string>
-    <string name="widget_btn_stop">Stop &amp; Save</string>
-    <string name="widget_btn_manual">Manual</string>
+    <string name="widget_btn_stop">Oprește</string>
+    <string name="widget_btn_manual">Adaugă</string>
 
-    <string name="search_hint">Caută stație, rută sau tren...</string>
-    <string name="filter_stats_text">Total: %1$d km  |  %2$s</string>
+    <!-- History -->
+    <string name="search_hint">Caută stație, tren sau dată</string>
+    <string name="filter_stats_text">%1$d km · %2$s</string>
+    <string name="sort_duration">Minute</string>
+    <string name="sort_distance">Km</string>
+    <string name="history_empty_title">Nicio cursă încă</string>
+    <string name="history_empty_body">Salvează prima cursă din ecranul principal și apare aici.</string>
+    <string name="history_no_results_title">Nimic pentru „%1$s”</string>
+    <string name="history_no_results_body">Încearcă alt nume de stație, alt număr de tren sau o altă dată.</string>
+    <string name="msg_error_edit_train_num">Adaugă numărul trenului</string>
+    <string name="msg_trip_updated">Cursă actualizată</string>
 
+    <!-- Stats -->
+    <string name="lbl_stats_title">Statistici</string>
     <string name="stats_km">%1$d km</string>
     <string name="stats_time">%1$dh %2$dm</string>
     <string name="stats_zero_min">0 min</string>
+    <string name="stats_speed">%1$d km/h</string>
+    <string name="stats_speed_unknown">--</string>
+    <string name="stats_lbl_km">Distanță</string>
+    <string name="stats_lbl_time">Timp în tren</string>
+    <string name="stats_lbl_speed">Viteză medie</string>
+    <string name="stats_empty">Nicio cursă în perioada asta.</string>
 
-    <string name="btn_calendar">Calendar</string>
-    <string name="cal_title">Calendarul Anului</string>
+    <!-- Stations -->
+    <string name="stations_title">Stații și distanțe</string>
+    <string name="stations_add_label">Stație nouă</string>
+    <string name="stations_add_hint">Nume stație</string>
+    <string name="stations_add_action">Adaugă</string>
+    <string name="stations_distances_label">Distanțe față de</string>
+    <string name="stations_save_action">Salvează distanțele</string>
+    <string name="stations_msg_empty_name">Scrie numele stației</string>
+    <string name="stations_msg_added">Stație adăugată</string>
+    <string name="stations_msg_duplicate">Stația există deja</string>
+    <string name="stations_msg_saved">%1$d distanțe salvate</string>
+    <string name="stations_msg_none_filled">Completează cel puțin o distanță</string>
+
+    <!-- Calendar -->
+    <string name="cal_title">Calendarul anului</string>
     <string name="cal_subtitle">1 ianuarie – 31 decembrie, indiferent de an</string>
     <string name="cal_stat_days_label">zile din an în care ai călătorit</string>
     <string name="cal_stat_detail">%1$s · %2$s · %3$d km</string>
     <string name="cal_stat_busiest">Ziua de vârf: %1$d %2$s — %3$s</string>
-    <string name="cal_stat_empty">Nicio călătorie salvată încă.</string>
+    <string name="cal_stat_empty">Nicio cursă salvată încă.</string>
     <string name="cal_month_summary">%1$s · %2$s</string>
 
-    <!-- Romanian number agreement: one, plain plural, and the "de" plural used from 20 upwards. -->
     <string name="cal_count_plain">%1$d %2$s</string>
     <string name="cal_count_de">%1$d de %2$s</string>
     <string name="cal_noun_trip_one">cursă</string>
@@ -110,13 +177,21 @@
     <string name="cal_noun_day_many">zile</string>
     <string name="cal_noun_year_one">an</string>
     <string name="cal_noun_year_many">ani</string>
-    <string name="cal_legend_label">Călătorii într-o zi</string>
+
+    <string name="cal_legend_label">Curse într-o zi</string>
     <string name="cal_legend_less">puține</string>
     <string name="cal_legend_more">multe</string>
     <string name="cal_legend_today">azi</string>
     <string name="cal_day_title">%1$d %2$s</string>
     <string name="cal_day_summary">%1$s · %2$d km · %3$s</string>
     <string name="cal_day_years">Ani: %1$s</string>
-    <string name="cal_day_none">Nu ai călătorit niciodată în această zi.</string>
-    <string name="dialog_btn_close">Închide</string>
+    <string name="cal_day_none">Nu ai călătorit niciodată în ziua asta.</string>
+
+    <!-- Shared row -->
+    <string name="lbl_route">Rută</string>
+    <string name="lbl_details">Detalii</string>
+    <string name="lbl_km">km</string>
+    <string name="lbl_min">min</string>
+    <string name="trip_row_meta">%1$s %2$s · %3$s</string>
+    <string name="trip_row_times">%1$s – %2$s</string>
 </resources>

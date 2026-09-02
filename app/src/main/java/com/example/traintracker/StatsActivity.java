@@ -14,7 +14,8 @@ import java.util.List;
 
 public class StatsActivity extends AppCompatActivity {
     Spinner spinnerMonths, spinnerYears;
-    TextView tvStatsKm, tvStatsTime;
+    TextView tvStatsKm, tvStatsTime, tvStatsSpeed, tvStatsEmpty;
+    View layoutStatRows;
     TrainDao trainDao;
     String[] months;
     int selectedMonthIndex = 0;
@@ -48,6 +49,9 @@ public class StatsActivity extends AppCompatActivity {
         spinnerYears = findViewById(R.id.spinnerYears);
         tvStatsKm = findViewById(R.id.tvStatsKm);
         tvStatsTime = findViewById(R.id.tvStatsTime);
+        tvStatsSpeed = findViewById(R.id.tvStatsSpeed);
+        tvStatsEmpty = findViewById(R.id.tvStatsEmpty);
+        layoutStatRows = findViewById(R.id.layoutStatRows);
 
         setupMonthSpinner();
         setupYearSpinner();
@@ -201,8 +205,19 @@ public class StatsActivity extends AppCompatActivity {
             minutes = durObj != null ? durObj : 0;
         }
 
+        boolean hasData = km > 0 || minutes > 0;
+        layoutStatRows.setVisibility(hasData ? View.VISIBLE : View.GONE);
+        tvStatsEmpty.setVisibility(hasData ? View.GONE : View.VISIBLE);
+
         tvStatsKm.setText(getString(R.string.stats_km, km));
         tvStatsTime.setText(formatTime(minutes));
+
+        // Average speed across the period: the reading the raw totals were always hiding.
+        // An impossible figure means some stored duration is wrong, so it is not printed.
+        int speed = minutes > 0 ? Math.round(km * 60f / minutes) : 0;
+        tvStatsSpeed.setText(speed > 0 && speed <= 200
+                ? getString(R.string.stats_speed, speed)
+                : getString(R.string.stats_speed_unknown));
     }
 
     /**

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.MotionEvent;
@@ -35,12 +36,13 @@ public class YearCalendarView extends View {
     private static final int COLUMNS = 7;
     private static final int LEVELS = 5;
 
-    // Sequential single-hue ramp read against the dark app surface: "no travel" recedes into the
-    // background and each further level steps lighter, so lightness rises with the count.
+    // Sequential ramp: "no travel" sits nearest the ground and each further level steps toward
+    // ink, so lightness carries the count. Achromatic on purpose - the app's one saturated
+    // colour is reserved for now, and a density chart is not now.
     private final int[] levelColors = new int[LEVELS + 1];
     private int colorEmptyText;
-    private int colorInkOnDark;
-    private int colorInkOnLight;
+    private int colorInkLow;
+    private int colorInkHigh;
     private int colorMonthTitle;
     private int colorMonthSub;
     private int colorToday;
@@ -99,26 +101,30 @@ public class YearCalendarView extends View {
         levelColors[3] = getColorCompat(R.color.cal_level_3);
         levelColors[4] = getColorCompat(R.color.cal_level_4);
         levelColors[5] = getColorCompat(R.color.cal_level_5);
-        colorEmptyText = getColorCompat(R.color.cal_empty_text);
-        colorInkOnDark = getColorCompat(R.color.cal_ink_on_dark);
-        colorInkOnLight = getColorCompat(R.color.cal_ink_on_light);
-        colorMonthTitle = getColorCompat(R.color.accent_blue);
-        colorMonthSub = getColorCompat(R.color.text_secondary);
-        colorToday = getColorCompat(R.color.cal_today_ring);
-        colorSelected = getColorCompat(R.color.cal_selected_ring);
+        colorEmptyText = getColorCompat(R.color.cal_empty_ink);
+        colorInkLow = getColorCompat(R.color.cal_ink_low);
+        colorInkHigh = getColorCompat(R.color.cal_ink_high);
+        colorMonthTitle = getColorCompat(R.color.ink);
+        colorMonthSub = getColorCompat(R.color.ink_dim);
+        colorToday = getColorCompat(R.color.live);
+        colorSelected = getColorCompat(R.color.ink);
 
         strokePaint.setStyle(Paint.Style.STROKE);
         strokePaint.setStrokeWidth(dp(2f));
 
         dayTextPaint.setTextAlign(Paint.Align.CENTER);
 
+        // Same three type roles as the rest of the app: condensed for headings, mono for figures.
         monthTitlePaint.setColor(colorMonthTitle);
-        monthTitlePaint.setFakeBoldText(true);
-        monthTitlePaint.setTextSize(sp(16f));
+        monthTitlePaint.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        monthTitlePaint.setTextSize(sp(18f));
 
         monthSubPaint.setColor(colorMonthSub);
+        monthSubPaint.setTypeface(Typeface.MONOSPACE);
         monthSubPaint.setTextAlign(Paint.Align.RIGHT);
-        monthSubPaint.setTextSize(sp(12f));
+        monthSubPaint.setTextSize(sp(11f));
+
+        dayTextPaint.setTypeface(Typeface.MONOSPACE);
 
         monthHeaderHeight = dp(34f);
         monthGap = dp(12f);
@@ -173,7 +179,7 @@ public class YearCalendarView extends View {
         invalidate();
     }
 
-    /** Marks today's calendar day with a ring, whichever year it happens to be. */
+    /** Marks today with a ring in the accent. Today is the one thing on this screen that is now. */
     public void setToday(int month, int day) {
         this.todayMonth = month;
         this.todayDay = day;
@@ -302,8 +308,9 @@ public class YearCalendarView extends View {
 
     private int inkFor(int level) {
         if (level == 0) return colorEmptyText;
-        // The two darkest ramp steps carry light text; the lighter steps carry dark text.
-        return level <= 2 ? colorInkOnDark : colorInkOnLight;
+        // Low half of the ramp takes one ink, high half the other. Which is which flips
+        // between light and dark mode, so both come from tokens rather than from here.
+        return level <= 2 ? colorInkLow : colorInkHigh;
     }
 
     @Override

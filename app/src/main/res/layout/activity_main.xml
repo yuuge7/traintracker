@@ -1,346 +1,535 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="20dp"
-    android:background="@color/app_background">
+    android:background="@color/ground"
+    android:fitsSystemWindows="true"
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingStart="@dimen/gutter"
+        android:paddingEnd="@dimen/gutter"
+        android:paddingTop="@dimen/space_4"
+        android:paddingBottom="@dimen/space_5">
 
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            app:cardBackgroundColor="@color/card_background"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="4dp">
-
-            <TextView
-                android:id="@+id/tvTotalKm"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:padding="20dp"
-                android:text="@string/lbl_total_year"
-                android:textColor="@color/accent_blue"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:gravity="center"/>
-        </androidx.cardview.widget.CardView>
-
-        <CheckBox
-            android:id="@+id/cbManualMode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/lbl_manual_mode"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary"
-            android:layout_marginBottom="10dp"/>
-
+        <!-- Orientation: the running total, and whether a journey is live right now. -->
         <LinearLayout
-            android:id="@+id/layoutTimer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="horizontal"
+            android:baselineAligned="false">
 
-            <Button
-                android:id="@+id/btnTimer"
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:text="@string/btn_start_timer"
-                android:backgroundTint="#4CAF50"
-                android:textColor="#FFFFFF"
-                android:layout_marginBottom="5dp"/>
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/tvCalculatedDuration"
-                android:layout_width="match_parent"
+                <TextView
+                    android:id="@+id/tvYearLabel"
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/lbl_ytd" />
+
+                <!-- Figures are monospaced; the unit is not, or it takes figure width. -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginTop="@dimen/space_1">
+
+                    <TextView
+                        android:id="@+id/tvTotalKm"
+                        style="@style/Data.Hero"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0" />
+
+                    <TextView
+                        style="@style/Data.Unit"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_2"
+                        android:layout_marginBottom="3dp"
+                        android:layout_gravity="bottom"
+                        android:text="@string/lbl_km" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvTotalTime"
+                    style="@style/Data.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/placeholder_time" />
+            </LinearLayout>
+
+            <!-- The only accent on the screen, and only while a journey is being timed. -->
+            <LinearLayout
+                android:id="@+id/layoutLiveBadge"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/msg_duration_calc"
-                android:gravity="center"
-                android:visibility="gone"
-                android:layout_marginBottom="20dp"
-                android:textColor="#D32F2F"
-                android:textStyle="bold"/>
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/dotLive"
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
+                    android:background="@drawable/dot_live" />
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_2"
+                    android:text="@string/lbl_live"
+                    android:textColor="@color/live" />
+            </LinearLayout>
         </LinearLayout>
 
-        <androidx.cardview.widget.CardView
+        <!-- The form: one object, everything you fill in to record a journey. -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="15dp"
-            app:cardBackgroundColor="@color/card_background"
-            app:cardCornerRadius="8dp">
+            android:orientation="vertical"
+            android:layout_marginTop="@dimen/space_4"
+            android:background="@drawable/bg_card"
+            android:padding="@dimen/space_4">
 
+            <!-- Mode. Was a checkbox that silently swapped two layouts. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tabTimer"
+                    style="@style/Text.Label"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="@dimen/touch_min"
+                    android:gravity="center"
+                    android:background="@drawable/bg_chip"
+                    android:textColor="@color/chip_ink"
+                    android:text="@string/mode_timer" />
+
+                <TextView
+                    android:id="@+id/tabManual"
+                    style="@style/Text.Label"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="@dimen/touch_min"
+                    android:layout_marginStart="@dimen/space_2"
+                    android:gravity="center"
+                    android:background="@drawable/bg_chip"
+                    android:textColor="@color/chip_ink"
+                    android:text="@string/mode_manual" />
+            </LinearLayout>
+
+            <!--
+              Signature: the route as a line with two nodes. The rail draws over the rows,
+              inside their left padding, so every field in the card keeps one left edge.
+            -->
+            <FrameLayout
+                android:id="@+id/layoutRouteStrip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/fieldOrigin"
+                        style="@style/Text.Station"
+                        android:layout_width="match_parent"
+                        android:layout_height="@dimen/field_height"
+                        android:background="@drawable/bg_well_tappable"
+                        android:gravity="center_vertical"
+                        android:paddingStart="34dp"
+                        android:paddingEnd="@dimen/space_3"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                    <LinearLayout
+                        android:id="@+id/rowRouteMiddle"
+                        android:layout_width="match_parent"
+                        android:layout_height="@dimen/touch_min"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/tvDistance"
+                            style="@style/Data.Small"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:paddingStart="34dp" />
+
+                        <ImageButton
+                            android:id="@+id/btnSwapStations"
+                            style="@style/Action.Icon"
+                            android:layout_width="@dimen/touch_min"
+                            android:layout_height="@dimen/touch_min"
+                            android:src="@drawable/ic_swap"
+                            android:contentDescription="@string/action_swap" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/fieldDestination"
+                        style="@style/Text.Station"
+                        android:layout_width="match_parent"
+                        android:layout_height="@dimen/field_height"
+                        android:background="@drawable/bg_well_tappable"
+                        android:gravity="center_vertical"
+                        android:paddingStart="34dp"
+                        android:paddingEnd="@dimen/space_3"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+                </LinearLayout>
+
+                <com.example.traintracker.RouteRailView
+                    android:id="@+id/routeRail"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clickable="false"
+                    android:focusable="false" />
+            </FrameLayout>
+
+            <!-- The logbook fields: which service, and which train. -->
+            <TextView
+                style="@style/Text.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_5"
+                android:text="@string/lbl_class" />
+
+            <RadioGroup
+                android:id="@+id/radioGroupType"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rbR"
+                    style="@style/Text.Code"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="@dimen/touch_min"
+                    android:button="@null"
+                    android:background="@drawable/bg_chip"
+                    android:textColor="@color/chip_ink"
+                    android:gravity="center"
+                    android:checked="true"
+                    android:text="@string/class_r" />
+
+                <RadioButton
+                    android:id="@+id/rbRE"
+                    style="@style/Text.Code"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="@dimen/touch_min"
+                    android:layout_marginStart="@dimen/space_1"
+                    android:button="@null"
+                    android:background="@drawable/bg_chip"
+                    android:textColor="@color/chip_ink"
+                    android:gravity="center"
+                    android:text="@string/class_re" />
+
+                <RadioButton
+                    android:id="@+id/rbIR"
+                    style="@style/Text.Code"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="@dimen/touch_min"
+                    android:layout_marginStart="@dimen/space_1"
+                    android:button="@null"
+                    android:background="@drawable/bg_chip"
+                    android:textColor="@color/chip_ink"
+                    android:gravity="center"
+                    android:text="@string/class_ir" />
+
+                <RadioButton
+                    android:id="@+id/rbIC"
+                    style="@style/Text.Code"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="@dimen/touch_min"
+                    android:layout_marginStart="@dimen/space_1"
+                    android:button="@null"
+                    android:background="@drawable/bg_chip"
+                    android:textColor="@color/chip_ink"
+                    android:gravity="center"
+                    android:text="@string/class_ic" />
+
+                <RadioButton
+                    android:id="@+id/rbIRN"
+                    style="@style/Text.Code"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="@dimen/touch_min"
+                    android:layout_marginStart="@dimen/space_1"
+                    android:button="@null"
+                    android:background="@drawable/bg_chip"
+                    android:textColor="@color/chip_ink"
+                    android:gravity="center"
+                    android:text="@string/class_irn" />
+            </RadioGroup>
+
+            <TextView
+                style="@style/Text.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:text="@string/lbl_train_number" />
+
+            <EditText
+                android:id="@+id/etTrainNumber"
+                style="@style/Field.Well"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/field_height"
+                android:layout_marginTop="@dimen/space_2"
+                android:fontFamily="monospace"
+                android:textSize="17sp"
+                android:inputType="number"
+                android:maxLength="6"
+                android:hint="@string/hint_train_number"
+                android:importantForAutofill="no" />
+
+            <!-- Timing, live. The clock only appears once there is a time to show. -->
+            <LinearLayout
+                android:id="@+id/layoutTimer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginTop="@dimen/space_4">
+
+                <TextView
+                    android:id="@+id/tvElapsed"
+                    style="@style/Data.Hero"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_2"
+                    android:gravity="center"
+                    android:visibility="gone"
+                    android:text="@string/placeholder_elapsed" />
+
+                <TextView
+                    android:id="@+id/btnTimer"
+                    style="@style/Action.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/touch_min"
+                    android:gravity="center"
+                    android:text="@string/btn_start_timer" />
+            </LinearLayout>
+
+            <!-- Timing, after the fact. This is the higher-volume path. -->
             <LinearLayout
                 android:id="@+id/layoutManualInputs"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:visibility="gone"
-                android:padding="15dp">
+                android:layout_marginTop="@dimen/space_4"
+                android:visibility="gone">
 
                 <TextView
+                    style="@style/Text.Label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/lbl_date"
-                    android:textColor="@color/text_primary"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="5dp"/>
+                    android:text="@string/lbl_date" />
 
-                <Button
+                <TextView
                     android:id="@+id/btnSelectDate"
+                    style="@style/Data.Medium"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/btn_select_date"
-                    android:textColor="#FFFFFF"
-                    android:backgroundTint="#FF9800"
-                    android:layout_marginBottom="10dp"/>
+                    android:layout_height="@dimen/field_height"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:background="@drawable/bg_well_tappable"
+                    android:gravity="center_vertical"
+                    android:paddingStart="@dimen/space_3"
+                    android:paddingEnd="@dimen/space_3" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:baselineAligned="false">
 
-                    <Button
-                        android:id="@+id/btnStartTime"
+                    <LinearLayout
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
-                        android:text="@string/btn_time_start"
-                        android:textColor="#333"
-                        android:backgroundTint="#E0E0E0"
-                        android:layout_marginEnd="5dp"/>
+                        android:orientation="vertical">
 
-                    <Button
-                        android:id="@+id/btnEndTime"
+                        <TextView
+                            style="@style/Text.Label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/lbl_departure" />
+
+                        <TextView
+                            android:id="@+id/btnStartTime"
+                            style="@style/Data.Medium"
+                            android:layout_width="match_parent"
+                            android:layout_height="@dimen/field_height"
+                            android:layout_marginTop="@dimen/space_2"
+                            android:background="@drawable/bg_well_tappable"
+                            android:gravity="center"
+                            android:text="@string/placeholder_time_empty" />
+                    </LinearLayout>
+
+                    <LinearLayout
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
-                        android:text="@string/btn_time_end"
-                        android:textColor="#333"
-                        android:backgroundTint="#E0E0E0"
-                        android:layout_marginStart="5dp"/>
+                        android:orientation="vertical"
+                        android:layout_marginStart="@dimen/space_3">
+
+                        <TextView
+                            style="@style/Text.Label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/lbl_arrival" />
+
+                        <TextView
+                            android:id="@+id/btnEndTime"
+                            style="@style/Data.Medium"
+                            android:layout_width="match_parent"
+                            android:layout_height="@dimen/field_height"
+                            android:layout_marginTop="@dimen/space_2"
+                            android:background="@drawable/bg_well_tappable"
+                            android:gravity="center"
+                            android:text="@string/placeholder_time_empty" />
+                    </LinearLayout>
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvManualCalculated"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/msg_duration_calc_manual"
-                    android:textColor="@color/accent_blue"
-                    android:gravity="center"
-                    android:layout_marginTop="10dp"
-                    android:textStyle="bold"/>
             </LinearLayout>
-        </androidx.cardview.widget.CardView>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/lbl_from"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold"/>
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="@dimen/space_4"
+                android:background="@color/rule" />
 
-        <Spinner
-            android:id="@+id/spinnerStart"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:backgroundTint="@color/text_secondary"
-            android:layout_marginBottom="10dp"/>
-
-        <Button
-            android:id="@+id/btnSwapStations"
-            android:layout_width="match_parent"
-            android:layout_height="40dp"
-            android:text="↑↓ Schimbă direcția"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#009688"
-            android:layout_marginBottom="10dp"/>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/lbl_to"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold"/>
-
-        <Spinner
-            android:id="@+id/spinnerEnd"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:backgroundTint="@color/text_secondary"
-            android:layout_marginBottom="20dp"/>
-
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:scrollbars="none">
-
-            <RadioGroup
-                android:id="@+id/radioGroupType"
-                android:layout_width="wrap_content"
+            <!--
+              The record as it will be filed, including the one figure only this app can
+              work out: how fast the service actually ran.
+            -->
+            <TextView
+                android:id="@+id/tvRecordPreview"
+                style="@style/Data.Small"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_marginTop="@dimen/space_3"
+                android:minHeight="20dp" />
 
-                <RadioButton
-                    android:id="@+id/rbR"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="R"
-                    android:textColor="@color/text_primary"
-                    android:buttonTint="@color/accent_blue"
-                    android:checked="true"
-                    android:paddingEnd="10dp"/>
-                <RadioButton
-                    android:id="@+id/rbRE"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="R-E"
-                    android:textColor="@color/text_primary"
-                    android:buttonTint="@color/accent_blue"
-                    android:paddingEnd="10dp"/>
-                <RadioButton
-                    android:id="@+id/rbIR"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="IR"
-                    android:textColor="@color/text_primary"
-                    android:buttonTint="@color/accent_blue"
-                    android:paddingEnd="10dp"/>
-                <RadioButton
-                    android:id="@+id/rbIC"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="IC"
-                    android:textColor="@color/text_primary"
-                    android:buttonTint="@color/accent_blue"
-                    android:paddingEnd="10dp"/>
-                <RadioButton
-                    android:id="@+id/rbIRN"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="IRN"
-                    android:textColor="@color/text_primary"
-                    android:buttonTint="@color/accent_blue"
-                    android:paddingEnd="10dp"/>
-            </RadioGroup>
-        </HorizontalScrollView>
+            <TextView
+                android:id="@+id/btnSave"
+                style="@style/Action.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/action_height"
+                android:layout_marginTop="@dimen/space_3"
+                android:gravity="center"
+                android:text="@string/btn_save_trip" />
+        </LinearLayout>
 
-        <EditText
-            android:id="@+id/etTrainNumber"
+        <!-- Secondary detail. Navigation is the quietest thing on the screen, by design. -->
+        <View
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:hint="@string/hint_train_number"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:backgroundTint="@color/accent_blue"
-            android:inputType="number"
-            android:minHeight="48dp"/>
-
-        <Button
-            android:id="@+id/btnSave"
-            android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:text="@string/btn_save_trip"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#1976D2"
-            android:layout_marginBottom="10dp"/>
+            android:layout_height="1dp"
+            android:layout_marginTop="@dimen/space_5"
+            android:background="@color/rule" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginBottom="10dp">
+            android:layout_marginTop="@dimen/space_2">
 
-            <Button
+            <TextView
                 android:id="@+id/btnHistory"
+                style="@style/Text.Body"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:text="@string/btn_history"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#444444"
-                android:layout_marginEnd="5dp"/>
+                android:layout_height="@dimen/touch_min"
+                android:gravity="center"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/btn_history" />
 
-            <Button
+            <TextView
                 android:id="@+id/btnStats"
+                style="@style/Text.Body"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:text="@string/btn_stats"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#FF9800"
-                android:layout_marginStart="5dp"/>
-        </LinearLayout>
+                android:layout_height="@dimen/touch_min"
+                android:gravity="center"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/btn_stats" />
 
-        <Button
-            android:id="@+id/btnCalendar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_calendar"
-            android:textColor="#FFFFFF"
-            android:backgroundTint="#5C6BC0"
-            android:layout_marginBottom="10dp"/>
+            <TextView
+                android:id="@+id/btnCalendar"
+                style="@style/Text.Body"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/touch_min"
+                android:gravity="center"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/btn_calendar" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="20dp">
+            android:orientation="horizontal">
 
-            <Button
+            <TextView
                 android:id="@+id/btnStationManager"
+                style="@style/Text.Caption"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:text="Manager Stații"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#8E24AA"
-                android:layout_marginEnd="5dp"/>
-                
-            <Button
-                android:id="@+id/btnSettings"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:text="Setări"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#607D8B"
-                android:layout_marginStart="5dp"/>
-        </LinearLayout>
+                android:layout_height="@dimen/touch_min"
+                android:gravity="center"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/btn_stations" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="20dp">
-
-            <Button
+            <TextView
                 android:id="@+id/btnExport"
+                style="@style/Text.Caption"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:text="@string/btn_export"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#2E7D32"
-                android:layout_marginEnd="5dp"/>
+                android:layout_height="@dimen/touch_min"
+                android:gravity="center"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/btn_export" />
 
-            <Button
+            <TextView
                 android:id="@+id/btnImport"
+                style="@style/Text.Caption"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:text="@string/btn_import"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#C62828"
-                android:layout_marginStart="5dp"/>
-        </LinearLayout>
+                android:layout_height="@dimen/touch_min"
+                android:gravity="center"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/btn_import" />
 
+            <TextView
+                android:id="@+id/btnSettings"
+                style="@style/Text.Caption"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/touch_min"
+                android:gravity="center"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/btn_settings" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

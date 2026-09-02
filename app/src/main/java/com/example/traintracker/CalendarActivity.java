@@ -286,8 +286,8 @@ public class CalendarActivity extends AppCompatActivity {
 
     private void buildMonthChips() {
         layoutMonthChips.removeAllViews();
-        int paddingH = Math.round(dp(14f));
-        int paddingV = Math.round(dp(7f));
+        int paddingH = Math.round(dp(16f));
+        int paddingV = Math.round(dp(12f));
         int gap = Math.round(dp(6f));
 
         for (int m = 0; m < 12; m++) {
@@ -295,7 +295,8 @@ public class CalendarActivity extends AppCompatActivity {
             TextView chip = new TextView(this);
             chip.setText(shortMonthName(monthNames[m]));
             chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-            chip.setTextColor(getResources().getColor(R.color.text_primary, getTheme()));
+            chip.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD));
+            chip.setTextColor(getColor(R.color.ink));
             chip.setBackgroundResource(R.drawable.chip_bg);
             chip.setPadding(paddingH, paddingV, paddingH, paddingV);
             chip.setGravity(Gravity.CENTER);

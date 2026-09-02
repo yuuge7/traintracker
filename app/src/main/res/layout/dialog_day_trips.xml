@@ -4,37 +4,37 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/dialog_bg"
-    android:padding="20dp">
+    android:paddingStart="@dimen/space_5"
+    android:paddingEnd="@dimen/space_5"
+    android:paddingTop="@dimen/space_5"
+    android:paddingBottom="@dimen/space_4">
 
     <TextView
         android:id="@+id/tvDayTitle"
+        style="@style/Text.Display"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:textColor="@color/accent_blue" />
+        android:textSize="26sp" />
 
     <TextView
         android:id="@+id/tvDaySummary"
+        style="@style/Data.Small"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textSize="13sp"
-        android:textColor="@color/text_primary" />
+        android:layout_marginTop="@dimen/space_1" />
 
     <TextView
         android:id="@+id/tvDayYears"
+        style="@style/Data.Small"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textSize="12sp"
-        android:textColor="@color/text_secondary" />
+        android:textColor="@color/ink_faint" />
 
     <com.example.traintracker.MaxHeightScrollView
         android:id="@+id/scrollDayTrips"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="@dimen/space_4"
         android:scrollbars="none">
 
         <LinearLayout
@@ -44,12 +44,12 @@
             android:orientation="vertical" />
     </com.example.traintracker.MaxHeightScrollView>
 
-    <Button
+    <TextView
         android:id="@+id/btnDayClose"
+        style="@style/Action.Secondary"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="@string/dialog_btn_close"
-        android:textColor="#FFFFFF"
-        android:backgroundTint="#444444" />
+        android:layout_height="@dimen/touch_min"
+        android:layout_marginTop="@dimen/space_4"
+        android:gravity="center"
+        android:text="@string/dialog_btn_close" />
 </LinearLayout>

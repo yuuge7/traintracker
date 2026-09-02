@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The type system. Three roles, all system faces:
+
+    Display  sans-serif-condensed  Headings and station names. Condensed is the letterform of
+                                   European platform signage, and it keeps "Vulcana-Pandele"
+                                   on one line where Roboto truncates it.
+    Body     sans-serif            Running text and labels.
+    Data     monospace             Every number in the app - km, minutes, clock times, train
+                                   numbers. A logbook's figures should align in a column, and
+                                   monospace gives tabular figures on Android without
+                                   font-feature-settings, which XML cannot set.
+-->
+<resources>
+
+    <!-- Display -->
+    <style name="Text.Display" parent="">
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Text.Title" parent="">
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Text.Station" parent="">
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <!-- The eyebrow / field-label role: small, tracked out, upper case. -->
+    <style name="Text.Label" parent="">
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.10</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/ink_faint</item>
+    </style>
+
+    <!-- Service codes (R, R-E, IR...) and other short identifiers. Tight, never tracked. -->
+    <style name="Text.Code" parent="">
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <!-- The unit that follows a hero figure. Condensed, so it does not take figure width. -->
+    <style name="Data.Unit" parent="">
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/ink_dim</item>
+    </style>
+
+    <!-- Body -->
+    <style name="Text.Body" parent="">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Text.Body.Dim" parent="Text.Body">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/ink_dim</item>
+    </style>
+
+    <style name="Text.Caption" parent="">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/ink_faint</item>
+    </style>
+
+    <!-- Data -->
+    <style name="Data.Hero" parent="">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textSize">32sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Data.Large" parent="">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Data.Medium" parent="">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Data.Small" parent="">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/ink_dim</item>
+    </style>
+
+    <!-- Controls: the stock Material stadium button is replaced everywhere. -->
+    <style name="Action.Primary" parent="">
+        <item name="android:background">@drawable/bg_action_primary</item>
+        <item name="android:textColor">@color/on_fill_action</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:minHeight">@dimen/action_height</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="Action.Secondary" parent="">
+        <item name="android:background">@drawable/bg_action_secondary</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:letterSpacing">0.03</item>
+        <item name="android:minHeight">@dimen/touch_min</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="Action.Icon" parent="">
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:minWidth">@dimen/touch_min</item>
+        <item name="android:minHeight">@dimen/touch_min</item>
+    </style>
+
+    <style name="Field.Well" parent="">
+        <item name="android:background">@drawable/bg_well</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textColorHint">@color/ink_faint</item>
+        <item name="android:minHeight">@dimen/field_height</item>
+        <item name="android:paddingStart">@dimen/space_3</item>
+        <item name="android:paddingEnd">@dimen/space_3</item>
+    </style>
+</resources>

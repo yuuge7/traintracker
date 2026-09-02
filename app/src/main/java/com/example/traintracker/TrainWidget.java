@@ -7,7 +7,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.widget.RemoteViews;
 
 import java.util.Calendar;
@@ -69,11 +68,13 @@ public class TrainWidget extends AppWidgetProvider {
         views.setTextViewText(R.id.widgetDuration, durationText);
 
         if (isRunning) {
+            // The accent appears on the widget for the same single reason it appears anywhere: now.
             views.setTextViewText(R.id.widgetBtnAction, context.getString(R.string.widget_btn_stop));
-            views.setInt(R.id.widgetBtnAction, "setBackgroundColor", Color.parseColor("#D32F2F"));
+            views.setInt(R.id.widgetBtnAction, "setBackgroundResource", R.drawable.bg_action_live);
+            views.setTextColor(R.id.widgetBtnAction, context.getColor(R.color.on_fill_action));
 
             views.setTextViewText(R.id.widgetStatusText, context.getString(R.string.widget_running));
-            views.setTextColor(R.id.widgetStatusText, Color.parseColor("#D32F2F"));
+            views.setTextColor(R.id.widgetStatusText, context.getColor(R.color.live));
 
             Intent intentOpen = new Intent(context, MainActivity.class);
             intentOpen.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -82,10 +83,11 @@ public class TrainWidget extends AppWidgetProvider {
 
         } else {
             views.setTextViewText(R.id.widgetBtnAction, context.getString(R.string.widget_btn_start));
-            views.setInt(R.id.widgetBtnAction, "setBackgroundColor", Color.parseColor("#4CAF50")); // Verde
+            views.setInt(R.id.widgetBtnAction, "setBackgroundResource", R.drawable.bg_action_primary);
+            views.setTextColor(R.id.widgetBtnAction, context.getColor(R.color.on_fill_action));
 
             views.setTextViewText(R.id.widgetStatusText, context.getString(R.string.widget_ready));
-            views.setTextColor(R.id.widgetStatusText, Color.parseColor("#4CAF50"));
+            views.setTextColor(R.id.widgetStatusText, context.getColor(R.color.ink_faint));
 
             Intent intentStart = new Intent(context, TrainWidget.class);
             intentStart.setAction(ACTION_TOGGLE_TIMER);

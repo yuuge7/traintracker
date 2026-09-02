@@ -8,7 +8,6 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.RadioButton;
@@ -38,7 +37,9 @@ public class HistoryActivity extends AppCompatActivity {
     ListView listView;
     EditText etSearch;
     TextView tvFilterStats;
-    Button btnSortDuration, btnSortDistance;
+    TextView btnSortDuration, btnSortDistance;
+    View layoutEmpty;
+    TextView tvEmptyTitle, tvEmptyBody;
 
     boolean isAscendingDuration = true;
     boolean isAscendingDistance = true;
@@ -53,6 +54,9 @@ public class HistoryActivity extends AppCompatActivity {
         tvFilterStats = findViewById(R.id.tvFilterStats);
         btnSortDuration = findViewById(R.id.btnSortDuration);
         btnSortDistance = findViewById(R.id.btnSortDistance);
+        layoutEmpty = findViewById(R.id.layoutEmpty);
+        tvEmptyTitle = findViewById(R.id.tvEmptyTitle);
+        tvEmptyBody = findViewById(R.id.tvEmptyBody);
 
         trainDao = AppDatabase.getInstance(this).trainDao();
 
@@ -83,8 +87,9 @@ public class HistoryActivity extends AppCompatActivity {
                 else return Integer.compare(t2.duration, t1.duration);
             });
             isAscendingDuration = !isAscendingDuration;
-            btnSortDuration.setText(isAscendingDuration ? "Min 🔼" : "Min 🔽");
-            btnSortDistance.setText("Km ↕️");
+            // The active sort is shown by which chip is filled, not by an arrow glyph.
+            btnSortDuration.setSelected(true);
+            btnSortDistance.setSelected(false);
             adapter.notifyDataSetChanged();
         });
 
@@ -100,8 +105,8 @@ public class HistoryActivity extends AppCompatActivity {
                 else return Integer.compare(t2.km, t1.km);
             });
             isAscendingDistance = !isAscendingDistance;
-            btnSortDistance.setText(isAscendingDistance ? "Km 🔼" : "Km 🔽");
-            btnSortDuration.setText("Min ↕️");
+            btnSortDistance.setSelected(true);
+            btnSortDuration.setSelected(false);
             adapter.notifyDataSetChanged();
         });
 
@@ -150,12 +155,31 @@ public class HistoryActivity extends AppCompatActivity {
         adapter = new TripAdapter(this, currentFilteredTrips);
         listView.setAdapter(adapter);
 
-        btnSortDuration.setText("Min ↕️");
-        btnSortDistance.setText("Km ↕️");
+        btnSortDuration.setSelected(false);
+        btnSortDistance.setSelected(false);
         isAscendingDuration = true;
         isAscendingDistance = true;
 
         updateStatsUI(totalKm, totalMinutes);
+        updateEmptyState(query);
+    }
+
+    /**
+     * Nothing to show is two different situations, and they need different copy: no trips have
+     * ever been saved, or the search matched none of the ones that have.
+     */
+    private void updateEmptyState(String query) {
+        boolean hasResults = !currentFilteredTrips.isEmpty();
+        layoutEmpty.setVisibility(hasResults ? View.GONE : View.VISIBLE);
+        if (hasResults) return;
+
+        if (allTrips.isEmpty()) {
+            tvEmptyTitle.setText(R.string.history_empty_title);
+            tvEmptyBody.setText(R.string.history_empty_body);
+        } else {
+            tvEmptyTitle.setText(getString(R.string.history_no_results_title, query.trim()));
+            tvEmptyBody.setText(R.string.history_no_results_body);
+        }
     }
 
     private void updateStatsUI(int totalKm, int totalMinutes) {
@@ -171,9 +195,9 @@ public class HistoryActivity extends AppCompatActivity {
 
         RadioGroup rgType = view.findViewById(R.id.rgEditType);
         EditText etNumber = view.findViewById(R.id.etEditNumber);
-        Button btnDate = view.findViewById(R.id.btnEditDate);
-        Button btnStart = view.findViewById(R.id.btnEditStartTime);
-        Button btnEnd = view.findViewById(R.id.btnEditEndTime);
+        TextView btnDate = view.findViewById(R.id.btnEditDate);
+        TextView btnStart = view.findViewById(R.id.btnEditStartTime);
+        TextView btnEnd = view.findViewById(R.id.btnEditEndTime);
 
         if (trip.type != null) {
             if (trip.type.equals("R-E")) ((RadioButton)view.findViewById(R.id.rbEditRE)).setChecked(true);
@@ -238,9 +262,9 @@ public class HistoryActivity extends AppCompatActivity {
         });
 
         new AlertDialog.Builder(this)
-                .setTitle("Editează Cursa")
+                .setTitle(R.string.dialog_edit_title)
                 .setView(view)
-                .setPositiveButton("Salvează", (dialog, which) -> {
+                .setPositiveButton(R.string.dialog_btn_save, (dialog, which) -> {
                     int selectedId = rgType.getCheckedRadioButtonId();
                     RadioButton rbSelected = view.findViewById(selectedId);
                     String nType = rbSelected.getText().toString();
@@ -248,7 +272,7 @@ public class HistoryActivity extends AppCompatActivity {
                     String nNum = etNumber.getText().toString().trim();
 
                     if(nNum.isEmpty()) {
-                        Toast.makeText(HistoryActivity.this, "Numărul trenului este obligatoriu!", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(HistoryActivity.this, R.string.msg_error_edit_train_num, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -275,12 +299,12 @@ public class HistoryActivity extends AppCompatActivity {
                     trip.year = nYear;
 
                     trainDao.updateTrip(trip);
-                    Toast.makeText(HistoryActivity.this, "Cursa a fost actualizată!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(HistoryActivity.this, R.string.msg_trip_updated, Toast.LENGTH_SHORT).show();
 
                     loadData();
                     updateWidget();
                 })
-                .setNegativeButton("Anulează", null)
+                .setNegativeButton(R.string.dialog_btn_cancel, null)
                 .show();
     }
 

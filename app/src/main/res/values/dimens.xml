@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4dp base unit. The old screens ran on 20dp padding and 60dp buttons; a logbook is denser. -->
+<resources>
+    <dimen name="space_1">4dp</dimen>
+    <dimen name="space_2">8dp</dimen>
+    <dimen name="space_3">12dp</dimen>
+    <dimen name="space_4">16dp</dimen>
+    <dimen name="space_5">20dp</dimen>
+    <dimen name="space_6">24dp</dimen>
+    <dimen name="space_8">32dp</dimen>
+
+    <dimen name="gutter">16dp</dimen>
+
+    <dimen name="radius_field">3dp</dimen>
+    <dimen name="radius_card">6dp</dimen>
+
+    <!-- Every interactive target sits at or above this. -->
+    <dimen name="touch_min">48dp</dimen>
+    <dimen name="field_height">52dp</dimen>
+    <dimen name="action_height">56dp</dimen>
+</resources>

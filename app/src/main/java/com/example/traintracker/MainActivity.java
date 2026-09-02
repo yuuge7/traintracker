@@ -7,23 +7,28 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.View;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.CheckBox;
+import android.view.ViewTreeObserver;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.io.File;
@@ -37,24 +42,51 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * The log screen: record one journey. Everything else in the app is a view onto what gets
+ * recorded here, so this screen carries the running total for orientation, the route strip and
+ * service fields as the primary content, one save action, and navigation kept deliberately quiet.
+ */
 public class MainActivity extends AppCompatActivity {
-    Spinner spinnerStart, spinnerEnd;
-    RadioGroup radioGroupType;
-    EditText etTrainNumber;
-    Button btnSave, btnHistory, btnStats, btnCalendar, btnTimer, btnSelectDate, btnStartTime, btnEndTime, btnExport, btnImport, btnStationManager, btnSettings, btnSwapStations;
-    TextView tvTotalKm, tvCalculatedDuration, tvManualCalculated;
-    CheckBox cbManualMode;
-    LinearLayout layoutTimer, layoutManualInputs;
-    TrainDao trainDao;
-    SharedPreferences prefs;
-    int liveDurationMinutes = 0;
-    String selectedDateString = "";
-    Calendar calStartManual, calEndManual;
 
-    // Variabile pentru a salva luna si anul selectate manual
-    int manualMonth = -1;
-    int manualYear = -1;
-    int manualDay = -1;
+    private static final String DATE_PATTERN = "dd MMM yyyy";
+    /** Matches the bound in {@link Trip}: above this the recorded times cannot be right. */
+    private static final int MAX_PLAUSIBLE_SPEED_KMH = 200;
+    private static final String TIME_PATTERN = "HH:mm";
+
+    private TextView fieldOrigin, fieldDestination, tvDistance;
+    private TextView tabTimer, tabManual;
+    private TextView tvTotalKm, tvTotalTime, tvYearLabel, tvElapsed, tvRecordPreview;
+    private TextView btnTimer, btnSave, btnSelectDate, btnStartTime, btnEndTime;
+    private TextView btnHistory, btnStats, btnCalendar, btnStationManager, btnSettings;
+    private TextView btnExport, btnImport;
+    private ImageButton btnSwapStations;
+    private EditText etTrainNumber;
+    private RadioGroup radioGroupType;
+    private LinearLayout layoutTimer, layoutManualInputs, layoutLiveBadge;
+    private View layoutRouteStrip;
+    private RouteRailView routeRail;
+
+    private TrainDao trainDao;
+    private SharedPreferences prefs;
+
+    private String selectedOrigin;
+    private String selectedDestination;
+    private boolean manualMode = false;
+    private int liveDurationMinutes = 0;
+
+    private String selectedDateString = "";
+    private Calendar calStartManual, calEndManual;
+    private int manualYear, manualMonth, manualDay;
+
+    private final Handler ticker = new Handler(Looper.getMainLooper());
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            refreshElapsed();
+            ticker.postDelayed(this, 1000L);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,143 +96,488 @@ public class MainActivity extends AppCompatActivity {
         trainDao = AppDatabase.getInstance(this).trainDao();
         prefs = getSharedPreferences("TrainAppPrefs", MODE_PRIVATE);
 
-        spinnerStart = findViewById(R.id.spinnerStart);
-        spinnerEnd = findViewById(R.id.spinnerEnd);
+        bindViews();
+
+        Calendar now = Calendar.getInstance();
+        manualYear = now.get(Calendar.YEAR);
+        manualMonth = now.get(Calendar.MONTH);
+        manualDay = now.get(Calendar.DAY_OF_MONTH);
+        selectedDateString = new SimpleDateFormat(DATE_PATTERN, Locale.getDefault()).format(now.getTime());
+        btnSelectDate.setText(selectedDateString);
+
+        List<String> stations = getStations();
+        selectedOrigin = stations.get(0);
+        selectedDestination = stations.size() > 1 ? stations.get(1) : stations.get(0);
+        renderRoute();
+
+        wireRouteStrip();
+        wireMode();
+        wireActions();
+        wireNavigation();
+
+        etTrainNumber.addTextChangedListener(new SimpleWatcher(this::renderRecordPreview));
+        radioGroupType.setOnCheckedChangeListener((group, id) -> renderRecordPreview());
+
+        setMode(false);
+    }
+
+    private void bindViews() {
+        fieldOrigin = findViewById(R.id.fieldOrigin);
+        fieldDestination = findViewById(R.id.fieldDestination);
+        tvDistance = findViewById(R.id.tvDistance);
+        routeRail = findViewById(R.id.routeRail);
+        layoutRouteStrip = findViewById(R.id.layoutRouteStrip);
+        btnSwapStations = findViewById(R.id.btnSwapStations);
+
+        tabTimer = findViewById(R.id.tabTimer);
+        tabManual = findViewById(R.id.tabManual);
+
+        tvYearLabel = findViewById(R.id.tvYearLabel);
+        tvTotalKm = findViewById(R.id.tvTotalKm);
+        tvTotalTime = findViewById(R.id.tvTotalTime);
+        tvElapsed = findViewById(R.id.tvElapsed);
+        tvRecordPreview = findViewById(R.id.tvRecordPreview);
+        layoutLiveBadge = findViewById(R.id.layoutLiveBadge);
+
         radioGroupType = findViewById(R.id.radioGroupType);
         etTrainNumber = findViewById(R.id.etTrainNumber);
 
-        btnSave = findViewById(R.id.btnSave);
-        btnHistory = findViewById(R.id.btnHistory);
-        btnStats = findViewById(R.id.btnStats);
-        btnCalendar = findViewById(R.id.btnCalendar);
+        layoutTimer = findViewById(R.id.layoutTimer);
+        layoutManualInputs = findViewById(R.id.layoutManualInputs);
         btnTimer = findViewById(R.id.btnTimer);
-        btnStationManager = findViewById(R.id.btnStationManager);
-        btnSettings = findViewById(R.id.btnSettings);
-        btnSwapStations = findViewById(R.id.btnSwapStations);
-
-        btnExport = findViewById(R.id.btnExport);
-        btnImport = findViewById(R.id.btnImport);
-
         btnSelectDate = findViewById(R.id.btnSelectDate);
         btnStartTime = findViewById(R.id.btnStartTime);
         btnEndTime = findViewById(R.id.btnEndTime);
-        tvManualCalculated = findViewById(R.id.tvManualCalculated);
+        btnSave = findViewById(R.id.btnSave);
 
-        tvTotalKm = findViewById(R.id.tvTotalKm);
-        tvCalculatedDuration = findViewById(R.id.tvCalculatedDuration);
+        btnHistory = findViewById(R.id.btnHistory);
+        btnStats = findViewById(R.id.btnStats);
+        btnCalendar = findViewById(R.id.btnCalendar);
+        btnStationManager = findViewById(R.id.btnStationManager);
+        btnSettings = findViewById(R.id.btnSettings);
+        btnExport = findViewById(R.id.btnExport);
+        btnImport = findViewById(R.id.btnImport);
+    }
 
-        cbManualMode = findViewById(R.id.cbManualMode);
-        layoutTimer = findViewById(R.id.layoutTimer);
-        layoutManualInputs = findViewById(R.id.layoutManualInputs);
+    // --- Route strip ---------------------------------------------------------------------------
 
-        // Initializam luna si anul cu valorile curente
-        Calendar currentCal = Calendar.getInstance();
-        manualMonth = currentCal.get(Calendar.MONTH);
-        manualYear = currentCal.get(Calendar.YEAR);
-        manualDay = currentCal.get(Calendar.DAY_OF_MONTH);
-        selectedDateString = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(currentCal.getTime());
-        btnSelectDate.setText(getString(R.string.btn_date_format, selectedDateString));
+    private void wireRouteStrip() {
+        fieldOrigin.setOnClickListener(v -> pickStation(true));
+        fieldDestination.setOnClickListener(v -> pickStation(false));
 
-        refreshTotalKm();
-        checkTimerState();
-        loadStationsIntoSpinners();
-
-        cbManualMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                layoutTimer.setVisibility(View.GONE);
-                layoutManualInputs.setVisibility(View.VISIBLE);
-                btnSave.setText(getString(R.string.btn_save_manual));
-                calStartManual = null;
-                calEndManual = null;
-                tvManualCalculated.setText(getString(R.string.msg_set_times));
-                btnStartTime.setText(getString(R.string.btn_time_start));
-                btnEndTime.setText(getString(R.string.btn_time_end));
-                btnSelectDate.setText(getString(R.string.btn_date_format, selectedDateString));
-            } else {
-                layoutTimer.setVisibility(View.VISIBLE);
-                layoutManualInputs.setVisibility(View.GONE);
-                btnSave.setText(getString(R.string.btn_save_trip));
-            }
+        btnSwapStations.setOnClickListener(v -> {
+            String previousOrigin = selectedOrigin;
+            selectedOrigin = selectedDestination;
+            selectedDestination = previousOrigin;
+            renderRoute();
         });
 
+        // Keep the rail's nodes on the vertical centres of the two station rows, whatever the
+        // rows measure to at the user's text size.
+        layoutRouteStrip.getViewTreeObserver().addOnGlobalLayoutListener(
+                new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override
+                    public void onGlobalLayout() {
+                        routeRail.setNodes(
+                                fieldOrigin.getTop() + fieldOrigin.getHeight() / 2f,
+                                fieldDestination.getTop() + fieldDestination.getHeight() / 2f);
+                    }
+                });
+    }
+
+    private void pickStation(boolean isOrigin) {
+        List<String> stations = getStations();
+        String current = isOrigin ? selectedOrigin : selectedDestination;
+        int checked = Math.max(0, stations.indexOf(current));
+        CharSequence[] items = stations.toArray(new CharSequence[0]);
+
+        new AlertDialog.Builder(this)
+                .setTitle(isOrigin ? R.string.pick_origin : R.string.pick_destination)
+                .setSingleChoiceItems(items, checked, (dialog, which) -> {
+                    if (isOrigin) {
+                        selectedOrigin = stations.get(which);
+                    } else {
+                        selectedDestination = stations.get(which);
+                    }
+                    renderRoute();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.dialog_btn_cancel, null)
+                .show();
+    }
+
+    private void renderRoute() {
+        fieldOrigin.setText(selectedOrigin);
+        fieldDestination.setText(selectedDestination);
+
+        int km = calculateDistance(selectedOrigin, selectedDestination);
+        if (km > 0) {
+            tvDistance.setText(getString(R.string.route_distance, km));
+            tvDistance.setTextColor(getColor(R.color.ink));
+        } else {
+            tvDistance.setText(getString(R.string.route_distance_unknown));
+            tvDistance.setTextColor(getColor(R.color.ink_faint));
+        }
+        renderRecordPreview();
+    }
+
+    private List<String> getStations() {
+        List<String> combined = new ArrayList<>();
+        combined.add(getString(R.string.bucuresti));
+        combined.add(getString(R.string.targoviste));
+        combined.add(getString(R.string.titu));
+        combined.add(getString(R.string.gaesti));
+        combined.add(getString(R.string.pitesti));
+        combined.add(getString(R.string.vulcana_pandele));
+        combined.add(getString(R.string.pietrosita));
+
+        for (String s : trainDao.getAllStationNames()) {
+            if (!combined.contains(s)) combined.add(s);
+        }
+        return combined;
+    }
+
+    // --- Mode ----------------------------------------------------------------------------------
+
+    private void wireMode() {
+        tabTimer.setOnClickListener(v -> setMode(false));
+        tabManual.setOnClickListener(v -> setMode(true));
+    }
+
+    private void setMode(boolean manual) {
+        manualMode = manual;
+        tabTimer.setSelected(!manual);
+        tabManual.setSelected(manual);
+        layoutTimer.setVisibility(manual ? View.GONE : View.VISIBLE);
+        layoutManualInputs.setVisibility(manual ? View.VISIBLE : View.GONE);
+
+        if (manual) {
+            calStartManual = null;
+            calEndManual = null;
+            btnStartTime.setText(R.string.placeholder_time_empty);
+            btnEndTime.setText(R.string.placeholder_time_empty);
+            btnSelectDate.setText(selectedDateString);
+        }
+        renderRecordPreview();
+    }
+
+    // --- Timer ---------------------------------------------------------------------------------
+
+    private void wireActions() {
+        btnTimer.setOnClickListener(v -> handleTimer());
+        btnSave.setOnClickListener(v -> saveTrip());
         btnSelectDate.setOnClickListener(v -> showDatePicker());
         btnStartTime.setOnClickListener(v -> showTimePicker(true));
         btnEndTime.setOnClickListener(v -> showTimePicker(false));
-
-        btnTimer.setOnClickListener(v -> handleTimer());
-        btnSave.setOnClickListener(v -> saveTrip());
-        btnHistory.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, HistoryActivity.class)));
-        btnStats.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, StatsActivity.class)));
-        btnCalendar.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, CalendarActivity.class)));
-        btnStationManager.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, StationManagerActivity.class)));
-
         btnExport.setOnClickListener(v -> startExport());
         btnImport.setOnClickListener(v -> startImport());
-
-        btnSwapStations.setOnClickListener(v -> {
-            int startPos = spinnerStart.getSelectedItemPosition();
-            int endPos = spinnerEnd.getSelectedItemPosition();
-            spinnerStart.setSelection(endPos);
-            spinnerEnd.setSelection(startPos);
-        });
-
-        btnSettings.setOnClickListener(v -> {
-            final EditText input = new EditText(MainActivity.this);
-            input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-            int currentMinYear = prefs.getInt("MIN_YEAR", 0);
-            if (currentMinYear > 0) {
-                input.setText(String.valueOf(currentMinYear));
-            }
-            new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
-                    .setTitle("Setări Istoric")
-                    .setMessage("Afișează istoricul și statisticile începând cu anul (lasă gol pentru a afișa tot):")
-                    .setView(input)
-                    .setPositiveButton("Salvează", (dialog, which) -> {
-                        String yearStr = input.getText().toString();
-                        if (yearStr.isEmpty()) {
-                            prefs.edit().putInt("MIN_YEAR", 0).apply();
-                        } else {
-                            try {
-                                prefs.edit().putInt("MIN_YEAR", Integer.parseInt(yearStr)).apply();
-                            } catch (NumberFormatException ignored) {}
-                        }
-                    })
-                    .setNegativeButton("Anulează", null)
-                    .show();
-        });
     }
 
-    private void loadStationsIntoSpinners() {
-        String currentStart = spinnerStart.getSelectedItem() != null ? spinnerStart.getSelectedItem().toString() : null;
-        String currentEnd = spinnerEnd.getSelectedItem() != null ? spinnerEnd.getSelectedItem().toString() : null;
-
-        List<String> combinedStations = new ArrayList<>();
-        combinedStations.add(getString(R.string.bucuresti));
-        combinedStations.add(getString(R.string.targoviste));
-        combinedStations.add(getString(R.string.titu));
-        combinedStations.add(getString(R.string.gaesti));
-        combinedStations.add(getString(R.string.pitesti));
-        combinedStations.add(getString(R.string.vulcana_pandele));
-        combinedStations.add(getString(R.string.pietrosita));
-
-        List<String> dynamicStations = trainDao.getAllStationNames();
-        for (String s : dynamicStations) {
-            if (!combinedStations.contains(s)) {
-                combinedStations.add(s);
+    private void handleTimer() {
+        long startTime = prefs.getLong("START_TIME", 0);
+        if (startTime == 0) {
+            if (liveDurationMinutes > 0) {
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.dialog_timer_running_title)
+                        .setMessage(getString(R.string.dialog_timer_running_msg, liveDurationMinutes))
+                        .setPositiveButton(R.string.dialog_timer_running_confirm,
+                                (d, w) -> startActiveTimer())
+                        .setNegativeButton(R.string.dialog_btn_cancel, null)
+                        .show();
+            } else {
+                startActiveTimer();
             }
-        }
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, combinedStations);
-        spinnerStart.setAdapter(adapter);
-        spinnerEnd.setAdapter(adapter);
-
-        if (currentStart != null && combinedStations.contains(currentStart)) {
-            spinnerStart.setSelection(adapter.getPosition(currentStart));
-        }
-        if (currentEnd != null && combinedStations.contains(currentEnd)) {
-            spinnerEnd.setSelection(adapter.getPosition(currentEnd));
+        } else {
+            long elapsed = System.currentTimeMillis() - startTime;
+            liveDurationMinutes = Math.max(1, (int) (elapsed / 60000L));
+            prefs.edit().remove("START_TIME").apply();
+            refreshTimerState();
+            Toast.makeText(this, getString(R.string.msg_duration_calc, liveDurationMinutes),
+                    Toast.LENGTH_SHORT).show();
         }
     }
+
+    private void startActiveTimer() {
+        liveDurationMinutes = 0;
+        prefs.edit().putLong("START_TIME", System.currentTimeMillis()).apply();
+        refreshTimerState();
+        Toast.makeText(this, R.string.msg_timer_started, Toast.LENGTH_SHORT).show();
+    }
+
+    /** Drives the live badge, the button, and whether the clock is ticking. */
+    private void refreshTimerState() {
+        boolean running = prefs.getLong("START_TIME", 0) != 0;
+
+        layoutLiveBadge.setVisibility(running ? View.VISIBLE : View.GONE);
+        btnTimer.setText(running ? R.string.btn_stop_timer : R.string.btn_start_timer);
+        btnTimer.setBackgroundResource(running
+                ? R.drawable.bg_action_live
+                : R.drawable.bg_action_secondary);
+        btnTimer.setTextColor(getColor(running ? R.color.on_fill_action : R.color.ink));
+
+        // The clock only earns its size once there is a time on it.
+        boolean hasTime = running || liveDurationMinutes > 0;
+        tvElapsed.setVisibility(hasTime ? View.VISIBLE : View.GONE);
+        tvElapsed.setTextColor(getColor(running ? R.color.live : R.color.ink));
+
+        ticker.removeCallbacks(tick);
+        if (running) {
+            ticker.post(tick);
+        } else {
+            refreshElapsed();
+        }
+        renderRecordPreview();
+    }
+
+    private void refreshElapsed() {
+        long startTime = prefs.getLong("START_TIME", 0);
+        long millis;
+        if (startTime != 0) {
+            millis = System.currentTimeMillis() - startTime;
+        } else {
+            millis = liveDurationMinutes * 60000L;
+        }
+        long totalSeconds = Math.max(0, millis / 1000L);
+        tvElapsed.setText(String.format(Locale.getDefault(), "%02d:%02d:%02d",
+                totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60));
+    }
+
+    // --- Manual entry --------------------------------------------------------------------------
+
+    private void showDatePicker() {
+        DatePickerDialog dialog = new DatePickerDialog(this, (view, year, month, day) -> {
+            manualYear = year;
+            manualMonth = month;
+            manualDay = day;
+
+            Calendar picked = Calendar.getInstance();
+            picked.set(year, month, day);
+            selectedDateString = new SimpleDateFormat(DATE_PATTERN, Locale.getDefault())
+                    .format(picked.getTime());
+            btnSelectDate.setText(selectedDateString);
+        }, manualYear, manualMonth, manualDay);
+        dialog.show();
+    }
+
+    private void showTimePicker(boolean isStart) {
+        Calendar reference = Calendar.getInstance();
+        new TimePickerDialog(this, (view, hour, minute) -> {
+            Calendar picked = Calendar.getInstance();
+            picked.set(Calendar.HOUR_OF_DAY, hour);
+            picked.set(Calendar.MINUTE, minute);
+
+            String text = new SimpleDateFormat(TIME_PATTERN, Locale.getDefault())
+                    .format(picked.getTime());
+            if (isStart) {
+                calStartManual = picked;
+                btnStartTime.setText(text);
+            } else {
+                calEndManual = picked;
+                btnEndTime.setText(text);
+            }
+            renderRecordPreview();
+        }, reference.get(Calendar.HOUR_OF_DAY), reference.get(Calendar.MINUTE), true).show();
+    }
+
+    /** Minutes for the journey as currently filled in, or 0 when it is not yet known. */
+    private int currentDurationMinutes() {
+        if (!manualMode) return liveDurationMinutes;
+        if (calStartManual == null || calEndManual == null) return 0;
+
+        long diff = calEndManual.getTimeInMillis() - calStartManual.getTimeInMillis();
+        if (diff < 0) diff += 24 * 60 * 60 * 1000L;   // an overnight service
+        return (int) (diff / 60000L);
+    }
+
+    // --- The record preview --------------------------------------------------------------------
+
+    /**
+     * Shows the record exactly as it will be filed, including average speed - the one figure the
+     * app has always had the ingredients for and never worked out.
+     */
+    private void renderRecordPreview() {
+        int km = calculateDistance(selectedOrigin, selectedDestination);
+        int minutes = currentDurationMinutes();
+        String number = etTrainNumber.getText().toString().trim();
+        String type = selectedType();
+
+        if (km <= 0 || number.isEmpty()) {
+            // A prompt is a sentence, so it is set in the body face, not the figures face.
+            tvRecordPreview.setTypeface(Typeface.SANS_SERIF);
+            tvRecordPreview.setText(R.string.record_preview_empty);
+            tvRecordPreview.setTextColor(getColor(R.color.ink_faint));
+            return;
+        }
+
+        tvRecordPreview.setTypeface(Typeface.MONOSPACE);
+        tvRecordPreview.setTextColor(getColor(R.color.ink_dim));
+
+        int speed = minutes > 0 ? Math.round(km * 60f / minutes) : 0;
+        if (speed > 0 && speed <= MAX_PLAUSIBLE_SPEED_KMH) {
+            tvRecordPreview.setText(getString(R.string.record_preview, type, number, km, minutes, speed));
+        } else if (minutes > 0) {
+            // Times that imply an impossible speed are shown without one, not with a wrong one.
+            tvRecordPreview.setText(getString(R.string.record_preview_no_speed, type, number, km, minutes));
+        } else {
+            tvRecordPreview.setText(getString(R.string.record_preview_partial, type, number, km));
+        }
+    }
+
+    private String selectedType() {
+        RadioButton checked = findViewById(radioGroupType.getCheckedRadioButtonId());
+        return checked != null ? checked.getText().toString() : getString(R.string.class_r);
+    }
+
+    // --- Save ----------------------------------------------------------------------------------
+
+    private void saveTrip() {
+        String number = etTrainNumber.getText().toString().trim();
+        if (number.isEmpty()) {
+            etTrainNumber.setError(getString(R.string.msg_error_train_num));
+            etTrainNumber.requestFocus();
+            return;
+        }
+        if (selectedOrigin.equals(selectedDestination)) {
+            toast(R.string.msg_error_stations);
+            return;
+        }
+
+        int km = calculateDistance(selectedOrigin, selectedDestination);
+        if (km == 0) {
+            toast(R.string.msg_error_unknown_route);
+            return;
+        }
+
+        int durationToSave;
+        String startTimeStr, endTimeStr, tripDate;
+        int monthToSave, yearToSave;
+        SimpleDateFormat timeFormat = new SimpleDateFormat(TIME_PATTERN, Locale.getDefault());
+
+        if (manualMode) {
+            if (calStartManual == null || calEndManual == null) {
+                toast(R.string.msg_error_select_times);
+                return;
+            }
+            durationToSave = currentDurationMinutes();
+            if (durationToSave <= 0) {
+                toast(R.string.msg_error_invalid_time);
+                return;
+            }
+            startTimeStr = timeFormat.format(calStartManual.getTime());
+            endTimeStr = timeFormat.format(calEndManual.getTime());
+            tripDate = selectedDateString;
+            monthToSave = manualMonth;
+            yearToSave = manualYear;
+        } else {
+            if (prefs.getLong("START_TIME", 0) != 0) {
+                toast(R.string.msg_error_stop_timer);
+                return;
+            }
+            if (liveDurationMinutes == 0) {
+                toast(R.string.msg_error_use_timer);
+                return;
+            }
+            durationToSave = liveDurationMinutes;
+
+            long now = System.currentTimeMillis();
+            endTimeStr = timeFormat.format(new Date(now));
+            startTimeStr = timeFormat.format(new Date(now - durationToSave * 60000L));
+
+            Calendar today = Calendar.getInstance();
+            tripDate = new SimpleDateFormat(DATE_PATTERN, Locale.getDefault()).format(today.getTime());
+            monthToSave = today.get(Calendar.MONTH);
+            yearToSave = today.get(Calendar.YEAR);
+        }
+
+        Trip trip = new Trip();
+        trip.start = selectedOrigin;
+        trip.stop = selectedDestination;
+        trip.type = selectedType();
+        trip.number = number;
+        trip.km = km;
+        trip.duration = durationToSave;
+        trip.tripDate = tripDate;
+        trip.startTime = startTimeStr;
+        trip.endTime = endTimeStr;
+        trip.month = monthToSave;
+        trip.year = yearToSave;
+
+        trainDao.insertTrip(trip);
+        toast(R.string.msg_saved);
+
+        etTrainNumber.setText("");
+        liveDurationMinutes = 0;
+        if (manualMode) {
+            // Manual entry is used to batch-add a day at a time, so the date is deliberately kept.
+            calStartManual = null;
+            calEndManual = null;
+            btnStartTime.setText(R.string.placeholder_time_empty);
+            btnEndTime.setText(R.string.placeholder_time_empty);
+        }
+
+        refreshTotals();
+        refreshTimerState();
+        updateWidget();
+    }
+
+    // --- Totals and navigation -------------------------------------------------------------------
+
+    private void refreshTotals() {
+        int year = Calendar.getInstance().get(Calendar.YEAR);
+        Integer kmObj = trainDao.getTotalKmForYear(year);
+        Integer durObj = trainDao.getTotalDurationForYear(year);
+        int totalKm = kmObj != null ? kmObj : 0;
+        int totalMinutes = durObj != null ? durObj : 0;
+
+        tvYearLabel.setText(getString(R.string.lbl_ytd_year, year));
+        // The unit is a separate view in condensed type, so only the figure goes here.
+        tvTotalKm.setText(String.valueOf(totalKm));
+        tvTotalTime.setText(getString(R.string.stats_time, totalMinutes / 60, totalMinutes % 60));
+    }
+
+    private void wireNavigation() {
+        btnHistory.setOnClickListener(v -> startActivity(new Intent(this, HistoryActivity.class)));
+        btnStats.setOnClickListener(v -> startActivity(new Intent(this, StatsActivity.class)));
+        btnCalendar.setOnClickListener(v -> startActivity(new Intent(this, CalendarActivity.class)));
+        btnStationManager.setOnClickListener(v ->
+                startActivity(new Intent(this, StationManagerActivity.class)));
+        btnSettings.setOnClickListener(v -> showSettingsDialog());
+    }
+
+    private void showSettingsDialog() {
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setTextColor(getColor(R.color.ink));
+        int currentMinYear = prefs.getInt("MIN_YEAR", 0);
+        if (currentMinYear > 0) input.setText(String.valueOf(currentMinYear));
+
+        int pad = getResources().getDimensionPixelSize(R.dimen.space_5);
+        LinearLayout wrapper = new LinearLayout(this);
+        wrapper.setPadding(pad, 0, pad, 0);
+        wrapper.addView(input, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_settings_title)
+                .setMessage(R.string.dialog_settings_msg)
+                .setView(wrapper)
+                .setPositiveButton(R.string.dialog_btn_save, (dialog, which) -> {
+                    String value = input.getText().toString().trim();
+                    if (value.isEmpty()) {
+                        prefs.edit().putInt("MIN_YEAR", 0).apply();
+                        return;
+                    }
+                    try {
+                        prefs.edit().putInt("MIN_YEAR", Integer.parseInt(value)).apply();
+                    } catch (NumberFormatException ignored) {
+                        // Leave the previous setting in place rather than clearing it.
+                    }
+                })
+                .setNegativeButton(R.string.dialog_btn_cancel, null)
+                .show();
+    }
+
+    // --- Backup --------------------------------------------------------------------------------
 
     private final ActivityResultLauncher<Intent> exportLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -224,23 +601,24 @@ public class MainActivity extends AppCompatActivity {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/octet-stream");
-        String fileName = "TrainBackup_" + new SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(new Date()) + ".db";
+        String fileName = "TrainBackup_"
+                + new SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(new Date()) + ".db";
         intent.putExtra(Intent.EXTRA_TITLE, fileName);
         exportLauncher.launch(intent);
     }
 
     private void startImport() {
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Import Backup")
-                .setMessage("Atenție! Importul va înlocui toate datele actuale (călătorii și stații) cu cele din fișierul de backup. Ești sigur?")
-                .setPositiveButton("Da, Importă", (dialog, which) -> {
-                    Toast.makeText(this, getString(R.string.msg_select_db), Toast.LENGTH_LONG).show();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_import_title)
+                .setMessage(R.string.dialog_import_msg)
+                .setPositiveButton(R.string.dialog_import_confirm, (dialog, which) -> {
+                    toast(R.string.msg_select_db);
                     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("*/*");
                     importLauncher.launch(intent);
                 })
-                .setNegativeButton("Anulează", null)
+                .setNegativeButton(R.string.dialog_btn_cancel, null)
                 .show();
     }
 
@@ -249,380 +627,187 @@ public class MainActivity extends AppCompatActivity {
             AppDatabase.destroyInstance();
             File dbFile = getDatabasePath("TrainTrips.db");
             if (!dbFile.exists()) {
-                Toast.makeText(this, getString(R.string.msg_no_export_data), Toast.LENGTH_SHORT).show();
+                toast(R.string.msg_no_export_data);
+                trainDao = AppDatabase.getInstance(this).trainDao();
                 return;
             }
-            FileInputStream fis = new FileInputStream(dbFile);
-            ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "w");
-            FileOutputStream fos = new FileOutputStream(pfd.getFileDescriptor());
-
-            byte[] buffer = new byte[1024];
-            int length;
-            while ((length = fis.read(buffer)) > 0) fos.write(buffer, 0, length);
-
-            fos.close();
-            pfd.close();
-            fis.close();
+            try (FileInputStream fis = new FileInputStream(dbFile);
+                 ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "w");
+                 FileOutputStream fos = new FileOutputStream(pfd.getFileDescriptor())) {
+                byte[] buffer = new byte[8192];
+                int length;
+                while ((length = fis.read(buffer)) > 0) fos.write(buffer, 0, length);
+            }
             trainDao = AppDatabase.getInstance(this).trainDao();
-            Toast.makeText(this, getString(R.string.msg_backup_success), Toast.LENGTH_SHORT).show();
-
+            toast(R.string.msg_backup_success);
         } catch (IOException e) {
-            Toast.makeText(this, getString(R.string.msg_export_error, e.getMessage()), Toast.LENGTH_LONG).show();
+            trainDao = AppDatabase.getInstance(this).trainDao();
+            Toast.makeText(this, getString(R.string.msg_export_error, describe(e)),
+                    Toast.LENGTH_LONG).show();
         }
     }
 
     private void performImport(Uri uri) {
         File tempFile = new File(getCacheDir(), "import_temp.db");
         try {
-            // 1. Copy URI to temp file
-            ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "r");
-            if (pfd == null) return;
-            FileInputStream fis = new FileInputStream(pfd.getFileDescriptor());
-            FileOutputStream fos = new FileOutputStream(tempFile);
-            byte[] buffer = new byte[1024];
-            int len;
-            while ((len = fis.read(buffer)) > 0) fos.write(buffer, 0, len);
-            fos.close();
-            fis.close();
-            pfd.close();
+            try (ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "r")) {
+                if (pfd == null) {
+                    toast(R.string.msg_import_error);
+                    return;
+                }
+                try (FileInputStream fis = new FileInputStream(pfd.getFileDescriptor());
+                     FileOutputStream fos = new FileOutputStream(tempFile)) {
+                    byte[] buffer = new byte[8192];
+                    int length;
+                    while ((length = fis.read(buffer)) > 0) fos.write(buffer, 0, length);
+                }
+            }
 
-            // 2. Open temp file with raw SQLite
-            SQLiteDatabase db = SQLiteDatabase.openDatabase(tempFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
-            
-            // 3. Clear current database before importing (to avoid duplicates)
-            // This clears all tables (trips, stations, distances) for a clean restore
+            SQLiteDatabase source = SQLiteDatabase.openDatabase(
+                    tempFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
             AppDatabase.getInstance(this).clearAllTables();
 
-            // 4. Check for 'trips' table and import rows
-            Cursor cursor = db.rawQuery("SELECT * FROM trips", null);
-            if (cursor != null) {
+            try (Cursor cursor = source.rawQuery("SELECT * FROM trips", null)) {
                 while (cursor.moveToNext()) {
                     Trip trip = new Trip();
-                    trip.start = getStringFromCursor(cursor, "start");
-                    trip.stop = getStringFromCursor(cursor, "stop");
-                    trip.type = getStringFromCursor(cursor, "type");
-                    trip.number = getStringFromCursor(cursor, "number");
-                    trip.km = getIntFromCursor(cursor, "km");
-                    trip.duration = getIntFromCursor(cursor, "duration");
-                    trip.tripDate = getStringFromCursor(cursor, "trip_date");
-                    trip.startTime = getStringFromCursor(cursor, "start_time");
-                    trip.endTime = getStringFromCursor(cursor, "end_time");
-                    trip.month = getIntFromCursor(cursor, "month");
-                    trip.year = getIntFromCursor(cursor, "year");
-                    
+                    trip.start = stringFrom(cursor, "start");
+                    trip.stop = stringFrom(cursor, "stop");
+                    trip.type = stringFrom(cursor, "type");
+                    trip.number = stringFrom(cursor, "number");
+                    trip.km = intFrom(cursor, "km");
+                    trip.duration = intFrom(cursor, "duration");
+                    trip.tripDate = stringFrom(cursor, "trip_date");
+                    trip.startTime = stringFrom(cursor, "start_time");
+                    trip.endTime = stringFrom(cursor, "end_time");
+                    trip.month = intFrom(cursor, "month");
+                    trip.year = intFrom(cursor, "year");
                     trainDao.insertTrip(trip);
                 }
-                cursor.close();
             }
 
-            // 5. Import stations
-            Cursor stationCursor = db.rawQuery("SELECT * FROM stations", null);
-            if (stationCursor != null) {
-                while (stationCursor.moveToNext()) {
-                    String name = getStringFromCursor(stationCursor, "name");
-                    if (name != null) {
-                        trainDao.insertStation(new Station(name));
-                    }
+            try (Cursor cursor = source.rawQuery("SELECT * FROM stations", null)) {
+                while (cursor.moveToNext()) {
+                    String name = stringFrom(cursor, "name");
+                    if (name != null) trainDao.insertStation(new Station(name));
                 }
-                stationCursor.close();
             }
-            
-            // 6. Import distances
-            Cursor distanceCursor = db.rawQuery("SELECT * FROM distances", null);
-            if (distanceCursor != null) {
-                while (distanceCursor.moveToNext()) {
+
+            try (Cursor cursor = source.rawQuery("SELECT * FROM distances", null)) {
+                while (cursor.moveToNext()) {
                     trainDao.insertDistance(new Distance(
-                            getStringFromCursor(distanceCursor, "station1"),
-                            getStringFromCursor(distanceCursor, "station2"),
-                            getIntFromCursor(distanceCursor, "km")
-                    ));
+                            stringFrom(cursor, "station1"),
+                            stringFrom(cursor, "station2"),
+                            intFrom(cursor, "km")));
                 }
-                distanceCursor.close();
             }
 
-            db.close();
-            tempFile.delete();
-            
-            refreshTotalKm();
-            loadStationsIntoSpinners();
-            Toast.makeText(this, getString(R.string.msg_import_success), Toast.LENGTH_SHORT).show();
-
+            source.close();
+            toast(R.string.msg_import_success);
+            refreshTotals();
+            renderRoute();
         } catch (Exception e) {
-            Toast.makeText(this, "Eroare import: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            if (tempFile.exists()) tempFile.delete();
-        }
-    }
-    
-    private String getStringFromCursor(Cursor c, String col) {
-        int idx = c.getColumnIndex(col);
-        return idx != -1 ? c.getString(idx) : null;
-    }
-    
-    private Integer getIntFromCursor(Cursor c, String col) {
-        int idx = c.getColumnIndex(col);
-        return (idx != -1 && !c.isNull(idx)) ? c.getInt(idx) : null;
-    }
-
-    private void showDatePicker() {
-        DatePickerDialog d = new DatePickerDialog(this, (view, year, month, day) -> {
-            Calendar sel = Calendar.getInstance();
-            sel.set(year, month, day);
-
-            // Salvam luna si anul pe care le-a ales utilizatorul manual
-            manualYear = year;
-            manualMonth = month;
-            manualDay = day;
-
-            selectedDateString = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(sel.getTime());
-            btnSelectDate.setText(getString(R.string.btn_date_format, selectedDateString));
-        }, manualYear, manualMonth, manualDay);
-        d.show();
-    }
-
-    private void showTimePicker(boolean isStart) {
-        final Calendar c = Calendar.getInstance();
-        TimePickerDialog t = new TimePickerDialog(this, (view, hourOfDay, minute) -> {
-            Calendar temp = Calendar.getInstance();
-            temp.set(Calendar.HOUR_OF_DAY, hourOfDay);
-            temp.set(Calendar.MINUTE, minute);
-
-            SimpleDateFormat sdf = new SimpleDateFormat("HH:mm", Locale.getDefault());
-            String timeStr = sdf.format(temp.getTime());
-
-            if (isStart) {
-                calStartManual = temp;
-                btnStartTime.setText(timeStr);
-            } else {
-                calEndManual = temp;
-                btnEndTime.setText(timeStr);
-            }
-            calculateManualDuration();
-        }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true);
-        t.show();
-    }
-
-    private void calculateManualDuration() {
-        if (calStartManual != null && calEndManual != null) {
-            long diff = calEndManual.getTimeInMillis() - calStartManual.getTimeInMillis();
-
-            // Fix pentru cursele de noapte
-            if (diff < 0) {
-                diff += 24 * 60 * 60 * 1000L;
-            }
-
-            int min = (int) (diff / (1000 * 60));
-            tvManualCalculated.setText(getString(R.string.msg_duration_calc, min));
+            Toast.makeText(this, getString(R.string.msg_import_failed, describe(e)),
+                    Toast.LENGTH_LONG).show();
+        } finally {
+            if (tempFile.exists() && !tempFile.delete()) tempFile.deleteOnExit();
         }
     }
 
-    private void saveTrip() {
-        String start = spinnerStart.getSelectedItem().toString();
-        String end = spinnerEnd.getSelectedItem().toString();
-        String number = etTrainNumber.getText().toString();
-
-        if (number.isEmpty()) { etTrainNumber.setError(getString(R.string.msg_error_train_num)); return; }
-        if (start.equals(end)) { Toast.makeText(this, getString(R.string.msg_error_stations), Toast.LENGTH_LONG).show(); return; }
-
-        int durationToSave;
-        String startTimeStr, endTimeStr;
-        int monthToSave;
-        int yearToSave;
-
-        if (cbManualMode.isChecked()) {
-            if (calStartManual == null || calEndManual == null) {
-                Toast.makeText(this, getString(R.string.msg_error_select_times), Toast.LENGTH_LONG).show();
-                return;
-            }
-
-            long diff = calEndManual.getTimeInMillis() - calStartManual.getTimeInMillis();
-            // Fix pentru cursele de noapte
-            if (diff < 0) {
-                diff += 24 * 60 * 60 * 1000L;
-            }
-
-            if (diff <= 0) {
-                Toast.makeText(this, getString(R.string.msg_error_invalid_time), Toast.LENGTH_LONG).show();
-                return;
-            }
-
-            durationToSave = (int) (diff / (1000 * 60));
-            SimpleDateFormat sdf = new SimpleDateFormat("HH:mm", Locale.getDefault());
-            startTimeStr = sdf.format(calStartManual.getTime());
-            endTimeStr = sdf.format(calEndManual.getTime());
-
-            // Folosim luna si anul selectate
-            monthToSave = manualMonth;
-            yearToSave = manualYear;
-
-        } else {
-            long startTimeMillis = prefs.getLong("START_TIME", 0);
-            if (startTimeMillis != 0) {
-                Toast.makeText(this, getString(R.string.msg_error_stop_timer), Toast.LENGTH_LONG).show();
-                return;
-            }
-            if (liveDurationMinutes == 0) {
-                Toast.makeText(this, getString(R.string.msg_error_use_timer), Toast.LENGTH_LONG).show();
-                return;
-            }
-            durationToSave = liveDurationMinutes;
-            long now = System.currentTimeMillis();
-            long startApprox = now - (liveDurationMinutes * 60 * 1000L);
-            SimpleDateFormat sdf = new SimpleDateFormat("HH:mm", Locale.getDefault());
-            endTimeStr = sdf.format(new Date(now));
-            startTimeStr = sdf.format(new Date(startApprox));
-
-            Calendar cal = Calendar.getInstance();
-            String liveDateString = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(cal.getTime());
-            monthToSave = cal.get(Calendar.MONTH);
-            yearToSave = cal.get(Calendar.YEAR);
+    /** Never put a raw stack trace on screen; a short reason is enough to act on. */
+    private String describe(Exception e) {
+        String message = e.getLocalizedMessage();
+        if (message == null || message.trim().isEmpty()) {
+            return e.getClass().getSimpleName();
         }
-
-        int selectedId = radioGroupType.getCheckedRadioButtonId();
-        RadioButton radioButton = findViewById(selectedId);
-        String type = radioButton.getText().toString();
-        int km = calculateDistance(start, end);
-
-        if (km == 0) {
-            Toast.makeText(this, getString(R.string.msg_error_unknown_route), Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        // Am adaugat luna si anul ca parametri
-        Trip trip = new Trip();
-        trip.start = start;
-        trip.stop = end;
-        trip.type = type;
-        trip.number = number;
-        trip.km = km;
-        trip.duration = durationToSave;
-        trip.tripDate = cbManualMode.isChecked() ? selectedDateString : new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(new Date());
-        trip.startTime = startTimeStr;
-        trip.endTime = endTimeStr;
-        trip.month = monthToSave;
-        trip.year = yearToSave;
-
-        trainDao.insertTrip(trip);
-        Toast.makeText(this, getString(R.string.msg_saved), Toast.LENGTH_SHORT).show();
-
-        etTrainNumber.setText("");
-        liveDurationMinutes = 0;
-        tvCalculatedDuration.setVisibility(View.GONE);
-        if (!cbManualMode.isChecked()) {
-            cbManualMode.setChecked(false); // just for consistency, though it's already false
-        } else {
-            // Keep the user in manual mode for batch adding, just reset the time inputs
-            calStartManual = null;
-            calEndManual = null;
-            tvManualCalculated.setText(getString(R.string.msg_set_times));
-            btnStartTime.setText(getString(R.string.btn_time_start));
-            btnEndTime.setText(getString(R.string.btn_time_end));
-        }
-
-        refreshTotalKm();
-        updateWidget();
+        return message.length() > 120 ? message.substring(0, 120) + "…" : message;
     }
 
-    private void handleTimer() {
-        long startTime = prefs.getLong("START_TIME", 0);
-        if (startTime == 0) {
-            if (liveDurationMinutes > 0) {
-                new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("Atenție!")
-                        .setMessage("Ai deja un timp cronometrat de " + liveDurationMinutes + " minute care nu a fost salvat. Dacă pornești un cronometru nou, acest timp va fi pierdut. Ești sigur?")
-                        .setPositiveButton("Da, pornește", (dialog, which) -> {
-                            startActiveTimer();
-                        })
-                        .setNegativeButton("Anulează", null)
-                        .show();
-            } else {
-                startActiveTimer();
-            }
-        } else {
-            long now = System.currentTimeMillis();
-            long diffMillis = now - startTime;
-            liveDurationMinutes = (int) (diffMillis / (1000 * 60));
-            if (liveDurationMinutes == 0) liveDurationMinutes = 1;
-
-            prefs.edit().remove("START_TIME").apply();
-            checkTimerState();
-            tvCalculatedDuration.setText(getString(R.string.msg_duration_calc_manual, liveDurationMinutes));
-            tvCalculatedDuration.setVisibility(View.VISIBLE);
-        }
+    private String stringFrom(Cursor c, String column) {
+        int index = c.getColumnIndex(column);
+        return index != -1 ? c.getString(index) : null;
     }
 
-    private void startActiveTimer() {
-        long now = System.currentTimeMillis();
-        prefs.edit().putLong("START_TIME", now).apply();
-        checkTimerState();
-        Toast.makeText(this, getString(R.string.msg_timer_started), Toast.LENGTH_SHORT).show();
-        tvCalculatedDuration.setVisibility(View.GONE);
-        liveDurationMinutes = 0;
+    private Integer intFrom(Cursor c, String column) {
+        int index = c.getColumnIndex(column);
+        return (index != -1 && !c.isNull(index)) ? c.getInt(index) : null;
     }
 
-    private void checkTimerState() {
-        long startTime = prefs.getLong("START_TIME", 0);
-        if (startTime != 0) {
-            btnTimer.setText(getString(R.string.btn_stop_timer));
-            btnTimer.setBackgroundTintList(getColorStateList(android.R.color.holo_red_light));
-        } else {
-            btnTimer.setText(getString(R.string.btn_start_timer));
-            btnTimer.setBackgroundTintList(getColorStateList(android.R.color.holo_green_light));
-        }
+    // --- Distances -----------------------------------------------------------------------------
+
+    private int calculateDistance(String s1, String s2) {
+        if (s1 == null || s2 == null || s1.equals(s2)) return 0;
+
+        Integer stored = trainDao.getDistance(s1, s2);
+        if (stored != null && stored > 0) return stored;
+
+        if (isRoute(s1, s2, R.string.bucuresti, R.string.targoviste)) return 80;
+        if (isRoute(s1, s2, R.string.targoviste, R.string.titu)) return 32;
+        if (isRoute(s1, s2, R.string.bucuresti, R.string.titu)) return 48;
+        if (isRoute(s1, s2, R.string.targoviste, R.string.vulcana_pandele)) return 13;
+        if (isRoute(s1, s2, R.string.targoviste, R.string.pietrosita)) return 35;
+        if (isRoute(s1, s2, R.string.vulcana_pandele, R.string.pietrosita)) return 22;
+        if (isRoute(s1, s2, R.string.titu, R.string.pitesti)) return 60;
+        if (isRoute(s1, s2, R.string.bucuresti, R.string.pitesti)) return 108;
+        if (isRoute(s1, s2, R.string.titu, R.string.gaesti)) return 22;
+        if (isRoute(s1, s2, R.string.gaesti, R.string.pitesti)) return 38;
+        if (isRoute(s1, s2, R.string.bucuresti, R.string.gaesti)) return 70;
+        if (isRoute(s1, s2, R.string.bucuresti, R.string.pietrosita)) return 115;
+        if (isRoute(s1, s2, R.string.bucuresti, R.string.vulcana_pandele)) return 93;
+        return 0;
+    }
+
+    private boolean isRoute(String s1, String s2, int first, int second) {
+        String a = getString(first);
+        String b = getString(second);
+        return (s1.equals(a) && s2.equals(b)) || (s1.equals(b) && s2.equals(a));
+    }
+
+    // --- Lifecycle -----------------------------------------------------------------------------
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshTotals();
+        refreshTimerState();
+        renderRoute();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ticker.removeCallbacks(tick);
     }
 
     private void updateWidget() {
         Intent intent = new Intent(this, TrainWidget.class);
         intent.setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE);
-        int[] ids = android.appwidget.AppWidgetManager.getInstance(getApplication()).getAppWidgetIds(new android.content.ComponentName(getApplication(), TrainWidget.class));
+        int[] ids = android.appwidget.AppWidgetManager.getInstance(getApplication())
+                .getAppWidgetIds(new android.content.ComponentName(getApplication(), TrainWidget.class));
         intent.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
         sendBroadcast(intent);
     }
 
-    private void refreshTotalKm() {
-        int currentYear = Calendar.getInstance().get(Calendar.YEAR);
-        Integer kmObj = trainDao.getTotalKmForYear(currentYear);
-        int totalKm = kmObj != null ? kmObj : 0;
-        Integer durObj = trainDao.getTotalDurationForYear(currentYear);
-        int totalMinutes = durObj != null ? durObj : 0;
-        int hours = totalMinutes / 60;
-        int mins = totalMinutes % 60;
-        tvTotalKm.setText(getString(R.string.lbl_total_year, currentYear, totalKm, hours, mins));
+    private void toast(int messageRes) {
+        Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show();
     }
 
-    private int calculateDistance(String s1, String s2) {
-        Integer dynamicKm = trainDao.getDistance(s1, s2);
-        if (dynamicKm == null) dynamicKm = 0;
+    /** Text watcher that only cares about the final value. */
+    private static class SimpleWatcher implements TextWatcher {
+        private final Runnable onChanged;
 
-        if (dynamicKm > 0) {
-            return dynamicKm;
+        SimpleWatcher(Runnable onChanged) {
+            this.onChanged = onChanged;
         }
 
-        if (isRoute(s1, s2, getString(R.string.bucuresti), getString(R.string.targoviste))) return 80;
-        if (isRoute(s1, s2, getString(R.string.targoviste), getString(R.string.titu))) return 32;
-        if (isRoute(s1, s2, getString(R.string.bucuresti), getString(R.string.titu))) return 48;
-        if (isRoute(s1, s2, getString(R.string.targoviste), getString(R.string.vulcana_pandele))) return 13;
-        if (isRoute(s1, s2, getString(R.string.targoviste), getString(R.string.pietrosita))) return 35;
-        if (isRoute(s1, s2, getString(R.string.vulcana_pandele), getString(R.string.pietrosita))) return 22;
-        if (isRoute(s1, s2, getString((R.string.titu)), getString(R.string.pitesti))) return 60;
-        if (isRoute(s1, s2, getString(R.string.bucuresti), getString(R.string.pitesti))) return 108;
-        if (isRoute(s1, s2, getString(R.string.titu), getString(R.string.gaesti))) return 22;
-        if (isRoute(s1, s2, getString(R.string.gaesti), getString(R.string.pitesti))) return 38;
-        if (isRoute(s1, s2, getString(R.string.bucuresti), getString(R.string.gaesti))) return 70;
-        if (isRoute(s1, s2, getString(R.string.bucuresti), getString(R.string.pietrosita))) return 115;
-        if (isRoute(s1, s2, getString(R.string.bucuresti), getString(R.string.vulcana_pandele))) return 93;
+        @Override
+        public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
-        return 0;
-    }
+        @Override
+        public void onTextChanged(CharSequence s, int start, int before, int count) {}
 
-    private boolean isRoute(String s1, String s2, String f1, String f2) {
-        return (s1.equals(f1) && s2.equals(f2)) || (s1.equals(f2) && s2.equals(f1));
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        checkTimerState();
-        refreshTotalKm();
-        loadStationsIntoSpinners();
+        @Override
+        public void afterTextChanged(Editable s) {
+            onChanged.run();
+        }
     }
 }

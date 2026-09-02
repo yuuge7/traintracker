@@ -1,34 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!--
+  One line of the logbook. Route on the left in condensed signage type, the figures right-aligned
+  in a monospaced column so km, minutes and speed line up down the whole list.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="6dp"
-    app:cardBackgroundColor="@color/card_background"
-    app:cardElevation="3dp">
+    android:orientation="horizontal"
+    android:background="@drawable/bg_row"
+    android:baselineAligned="false"
+    android:paddingStart="@dimen/gutter"
+    android:paddingEnd="@dimen/gutter"
+    android:paddingTop="@dimen/space_3"
+    android:paddingBottom="@dimen/space_3">
 
     <LinearLayout
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="12dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
+        android:layout_weight="1"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:paddingEnd="@dimen/space_3">
 
         <TextView
             android:id="@+id/tvRoute"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+            style="@style/Text.Station"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/lbl_route"
-            android:textStyle="bold"
             android:textSize="16sp"
-            android:textColor="@color/text_primary"/>
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:text="@string/lbl_route" />
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/tvDetails"
+            style="@style/Data.Small"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_1"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/lbl_details" />
+
+        <TextView
+            android:id="@+id/tvTimes"
+            style="@style/Data.Small"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ink_faint"
+            android:maxLines="1" />
+    </LinearLayout>
+
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -36,28 +58,23 @@
 
         <TextView
             android:id="@+id/tvKm"
+            style="@style/Data.Large"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/lbl_km"
-            android:textStyle="bold"
-            android:textColor="@color/accent_blue"/>
+            android:text="@string/lbl_km" />
 
         <TextView
             android:id="@+id/tvDuration"
+            style="@style/Data.Small"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/lbl_min"
-            android:textSize="12sp"
-            android:textColor="@color/text_secondary"/>
-        </LinearLayout>
-    </LinearLayout>
+            android:text="@string/lbl_min" />
 
-    <TextView
-        android:id="@+id/tvDetails"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/lbl_details"
-        android:layout_marginTop="4dp"
-        android:textColor="@color/text_secondary"/>
+        <TextView
+            android:id="@+id/tvSpeed"
+            style="@style/Data.Small"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ink_faint" />
     </LinearLayout>
-</androidx.cardview.widget.CardView>
+</LinearLayout>

@@ -1,121 +1,184 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="20dp">
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Tip Tren"
-        android:textColor="@android:color/black"
-        android:textStyle="bold"
-        android:layout_marginBottom="5dp"/>
-
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="15dp"
-        android:scrollbars="none">
-
-        <RadioGroup
-            android:id="@+id/rgEditType"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/rbEditR"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="R"
-                android:textColor="@android:color/black"
-                android:paddingEnd="10dp"/>
-            <RadioButton
-                android:id="@+id/rbEditRE"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="R-E"
-                android:textColor="@android:color/black"
-                android:paddingEnd="10dp"/>
-            <RadioButton
-                android:id="@+id/rbEditIR"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="IR"
-                android:textColor="@android:color/black"
-                android:paddingEnd="10dp"/>
-            <RadioButton
-                android:id="@+id/rbEditIC"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="IC"
-                android:textColor="@android:color/black"
-                android:paddingEnd="10dp"/>
-            <RadioButton
-                android:id="@+id/rbEditIRN"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@android:color/black"
-                android:text="IRN" />
-        </RadioGroup>
-    </HorizontalScrollView>
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Număr Tren"
-        android:textColor="@android:color/black"
-        android:textStyle="bold"/>
-    <EditText
-        android:id="@+id/etEditNumber"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:inputType="number"
-        android:layout_marginBottom="15dp"/>
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Dată &amp; Timp"
-        android:textColor="@android:color/black"
-        android:textStyle="bold"
-        android:layout_marginBottom="5dp"/>
-
-    <Button
-        android:id="@+id/btnEditDate"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Dată"
-        android:backgroundTint="#FF9800"
-        android:textColor="#FFFFFF"
-        android:layout_marginBottom="5dp"/>
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:paddingStart="@dimen/space_5"
+        android:paddingEnd="@dimen/space_5"
+        android:paddingTop="@dimen/space_3"
+        android:paddingBottom="@dimen/space_2">
 
-        <Button
-            android:id="@+id/btnEditStartTime"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+        <TextView
+            style="@style/Text.Label"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Plecare"
-            android:backgroundTint="#E0E0E0"
-            android:textColor="#333"
-            android:layout_marginEnd="5dp"/>
+            android:text="@string/lbl_class" />
 
-        <Button
-            android:id="@+id/btnEditEndTime"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+        <RadioGroup
+            android:id="@+id/rgEditType"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Sosire"
-            android:backgroundTint="#E0E0E0"
-            android:textColor="#333"
-            android:layout_marginStart="5dp"/>
+            android:layout_marginTop="@dimen/space_2"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbEditR"
+                style="@style/Text.Label"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/touch_min"
+                android:button="@null"
+                android:background="@drawable/bg_chip"
+                android:textColor="@color/chip_ink"
+                android:gravity="center"
+                android:text="@string/class_r" />
+
+            <RadioButton
+                android:id="@+id/rbEditRE"
+                style="@style/Text.Label"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/touch_min"
+                android:layout_marginStart="@dimen/space_1"
+                android:button="@null"
+                android:background="@drawable/bg_chip"
+                android:textColor="@color/chip_ink"
+                android:gravity="center"
+                android:text="@string/class_re" />
+
+            <RadioButton
+                android:id="@+id/rbEditIR"
+                style="@style/Text.Label"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/touch_min"
+                android:layout_marginStart="@dimen/space_1"
+                android:button="@null"
+                android:background="@drawable/bg_chip"
+                android:textColor="@color/chip_ink"
+                android:gravity="center"
+                android:text="@string/class_ir" />
+
+            <RadioButton
+                android:id="@+id/rbEditIC"
+                style="@style/Text.Label"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/touch_min"
+                android:layout_marginStart="@dimen/space_1"
+                android:button="@null"
+                android:background="@drawable/bg_chip"
+                android:textColor="@color/chip_ink"
+                android:gravity="center"
+                android:text="@string/class_ic" />
+
+            <RadioButton
+                android:id="@+id/rbEditIRN"
+                style="@style/Text.Label"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="@dimen/touch_min"
+                android:layout_marginStart="@dimen/space_1"
+                android:button="@null"
+                android:background="@drawable/bg_chip"
+                android:textColor="@color/chip_ink"
+                android:gravity="center"
+                android:text="@string/class_irn" />
+        </RadioGroup>
+
+        <TextView
+            style="@style/Text.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:text="@string/lbl_train_number" />
+
+        <EditText
+            android:id="@+id/etEditNumber"
+            style="@style/Field.Well"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/field_height"
+            android:layout_marginTop="@dimen/space_2"
+            android:fontFamily="monospace"
+            android:textSize="17sp"
+            android:inputType="number"
+            android:maxLength="6"
+            android:importantForAutofill="no" />
+
+        <TextView
+            style="@style/Text.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:text="@string/lbl_date" />
+
+        <TextView
+            android:id="@+id/btnEditDate"
+            style="@style/Data.Medium"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/field_height"
+            android:layout_marginTop="@dimen/space_2"
+            android:background="@drawable/bg_well_tappable"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/space_3"
+            android:paddingEnd="@dimen/space_3" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="@dimen/space_4"
+            android:baselineAligned="false">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/lbl_departure" />
+
+                <TextView
+                    android:id="@+id/btnEditStartTime"
+                    style="@style/Data.Medium"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/field_height"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:background="@drawable/bg_well_tappable"
+                    android:gravity="center" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginStart="@dimen/space_3">
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/lbl_arrival" />
+
+                <TextView
+                    android:id="@+id/btnEditEndTime"
+                    style="@style/Data.Medium"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/field_height"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:background="@drawable/bg_well_tappable"
+                    android:gravity="center" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
-
-</LinearLayout>
+</ScrollView>
