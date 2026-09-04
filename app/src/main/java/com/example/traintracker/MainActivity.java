@@ -274,8 +274,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void handleTimer() {
-        long startTime = prefs.getLong("START_TIME", 0);
-        if (startTime == 0) {
+        if (!TimerState.isRunning(prefs)) {
             if (liveDurationMinutes > 0) {
                 new AlertDialog.Builder(this)
                         .setTitle(R.string.dialog_timer_running_title)
@@ -288,25 +287,25 @@ public class MainActivity extends AppCompatActivity {
                 startActiveTimer();
             }
         } else {
-            long elapsed = System.currentTimeMillis() - startTime;
-            liveDurationMinutes = Math.max(1, (int) (elapsed / 60000L));
-            prefs.edit().remove("START_TIME").apply();
+            liveDurationMinutes = TimerState.stop(prefs);
             refreshTimerState();
+            updateWidget();
             Toast.makeText(this, getString(R.string.msg_duration_calc, liveDurationMinutes),
                     Toast.LENGTH_SHORT).show();
         }
     }
 
     private void startActiveTimer() {
+        TimerState.start(prefs);
         liveDurationMinutes = 0;
-        prefs.edit().putLong("START_TIME", System.currentTimeMillis()).apply();
         refreshTimerState();
+        updateWidget();
         Toast.makeText(this, R.string.msg_timer_started, Toast.LENGTH_SHORT).show();
     }
 
     /** Drives the live badge, the button, and whether the clock is ticking. */
     private void refreshTimerState() {
-        boolean running = prefs.getLong("START_TIME", 0) != 0;
+        boolean running = TimerState.isRunning(prefs);
 
         layoutLiveBadge.setVisibility(running ? View.VISIBLE : View.GONE);
         btnTimer.setText(running ? R.string.btn_stop_timer : R.string.btn_start_timer);
@@ -330,14 +329,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refreshElapsed() {
-        long startTime = prefs.getLong("START_TIME", 0);
-        long millis;
-        if (startTime != 0) {
-            millis = System.currentTimeMillis() - startTime;
-        } else {
-            millis = liveDurationMinutes * 60000L;
-        }
-        long totalSeconds = Math.max(0, millis / 1000L);
+        long totalSeconds = Math.max(0, TimerState.elapsedMillis(prefs) / 1000L);
         tvElapsed.setText(String.format(Locale.getDefault(), "%02d:%02d:%02d",
                 totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60));
     }
@@ -469,7 +461,7 @@ public class MainActivity extends AppCompatActivity {
             monthToSave = manualMonth;
             yearToSave = manualYear;
         } else {
-            if (prefs.getLong("START_TIME", 0) != 0) {
+            if (TimerState.isRunning(prefs)) {
                 toast(R.string.msg_error_stop_timer);
                 return;
             }
@@ -506,6 +498,8 @@ public class MainActivity extends AppCompatActivity {
         toast(R.string.msg_saved);
 
         etTrainNumber.setText("");
+        // The measurement has been written into a trip, so it is no longer pending anywhere.
+        TimerState.clearPending(prefs);
         liveDurationMinutes = 0;
         if (manualMode) {
             // Manual entry is used to batch-add a day at a time, so the date is deliberately kept.
@@ -767,6 +761,9 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // The widget can start or stop the timer while this screen is away, so the pending
+        // measurement is re-read here rather than kept only in memory.
+        liveDurationMinutes = TimerState.getPendingMinutes(prefs);
         refreshTotals();
         refreshTimerState();
         renderRoute();
@@ -779,12 +776,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateWidget() {
-        Intent intent = new Intent(this, TrainWidget.class);
-        intent.setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE);
-        int[] ids = android.appwidget.AppWidgetManager.getInstance(getApplication())
-                .getAppWidgetIds(new android.content.ComponentName(getApplication(), TrainWidget.class));
-        intent.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
-        sendBroadcast(intent);
+        TrainWidget.refreshAll(this);
     }
 
     private void toast(int messageRes) {

@@ -122,6 +122,8 @@
     <string name="widget_btn_start">Start</string>
     <string name="widget_btn_stop">Oprește</string>
     <string name="widget_btn_manual">Adaugă</string>
+    <string name="widget_btn_save">Salvează</string>
+    <string name="widget_pending">%1$d min de salvat</string>
 
     <!-- History -->
     <string name="search_hint">Caută stație, tren sau dată</string>
