@@ -130,6 +130,10 @@ public class StatsActivity extends AppCompatActivity {
             yearsInt.add(thisYear);
             Collections.sort(yearsInt, Collections.reverseOrder());
         }
+        int minYear = AppSettings.getMinYear(this);
+        if (minYear > 0) yearsInt.removeIf(y -> y < minYear);
+        // Only when the chosen first year is still ahead; the spinner cannot be left empty.
+        if (yearsInt.isEmpty()) yearsInt.add(minYear);
         List<String> years = new java.util.ArrayList<>();
         for (Integer y : yearsInt) years.add(String.valueOf(y));
 
@@ -139,8 +143,9 @@ public class StatsActivity extends AppCompatActivity {
         spinnerYears.setAdapter(adapter);
 
         // Not simply the first entry: a trip dated next year would sort above this one.
-        selectedYear = thisYear;
-        spinnerYears.setSelection(yearsInt.indexOf(thisYear));
+        int selected = Math.max(0, yearsInt.indexOf(thisYear));
+        selectedYear = yearsInt.get(selected);
+        spinnerYears.setSelection(selected);
 
         spinnerYears.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             /**

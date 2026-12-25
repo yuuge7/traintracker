@@ -106,8 +106,8 @@
     <string name="dialog_import_msg">Importul șterge cursele și stațiile de acum și le pune pe cele din backup.</string>
     <string name="dialog_import_confirm">Importă</string>
 
-    <string name="dialog_settings_title">Ani în clasamente</string>
-    <string name="dialog_settings_msg">Sortarea istoricului după km sau minute ține cont doar de cursele începând cu anul de mai jos. Lasă gol ca să le includă pe toate.</string>
+    <string name="dialog_settings_title">Ani afișați</string>
+    <string name="dialog_settings_msg">Arată istoricul și statisticile începând cu anul de mai jos. Lasă gol ca să le vezi pe toate.</string>
 
     <string name="dialog_timer_running_title">Pornești un cronometru nou?</string>
     <string name="dialog_timer_running_msg">Ai %1$d min cronometrate și nesalvate. Se pierd dacă pornești altul.</string>
@@ -134,8 +134,8 @@
     <string name="history_empty_body">Salvează prima cursă din ecranul principal și apare aici.</string>
     <string name="history_no_results_title">Nimic pentru „%1$s”</string>
     <string name="history_no_results_body">Încearcă alt nume de stație, alt număr de tren sau o altă dată.</string>
-    <string name="history_no_ranked_title">Nicio cursă din %1$d încoace</string>
-    <string name="history_no_ranked_body">Clasamentele pornesc de la anul ales în Setări.</string>
+    <string name="history_empty_years_title">Nicio cursă din %1$d încoace</string>
+    <string name="history_empty_years_body">Istoricul începe de la anul ales în Setări.</string>
     <string name="msg_error_edit_train_num">Adaugă numărul trenului</string>
     <string name="msg_trip_updated">Cursă actualizată</string>
 

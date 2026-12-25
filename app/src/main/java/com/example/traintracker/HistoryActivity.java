@@ -26,7 +26,9 @@ import java.util.List;
 public class HistoryActivity extends AppCompatActivity {
 
     TrainDao trainDao;
+    /** Every trip from the first year chosen in Settings onwards. */
     ArrayList<Trip> allTrips;
+    int minYear;
     /** Everything the search matched, newest first. */
     ArrayList<Trip> matchingTrips;
     /** What the list shows: the matches, or a ranking of them. */
@@ -105,6 +107,8 @@ public class HistoryActivity extends AppCompatActivity {
 
     private void loadData() {
         allTrips = new ArrayList<>(trainDao.getAllTrips());
+        minYear = AppSettings.getMinYear(this);
+        if (minYear > 0) allTrips.removeIf(t -> orZero(t.year) < minYear);
         for (Trip trip : allTrips) {
             trip.formatFields();
         }
@@ -132,19 +136,10 @@ public class HistoryActivity extends AppCompatActivity {
         updateEmptyState(query);
     }
 
-    /** Ranks the matches, leaving out the years the user excluded from rankings in Settings. */
     private void showRanking(Comparator<Trip> order, boolean ascending) {
-        int minYear = TimerState.prefs(this).getInt("MIN_YEAR", 0);
         ArrayList<Trip> ranked = new ArrayList<>(matchingTrips);
-        if (minYear > 0) ranked.removeIf(t -> orZero(t.year) < minYear);
         Collections.sort(ranked, ascending ? order : order.reversed());
-
         showTrips(ranked);
-        layoutEmpty.setVisibility(ranked.isEmpty() ? View.VISIBLE : View.GONE);
-        if (ranked.isEmpty()) {
-            tvEmptyTitle.setText(getString(R.string.history_no_ranked_title, minYear));
-            tvEmptyBody.setText(R.string.history_no_ranked_body);
-        }
     }
 
     /** Fills the list, and keeps the totals above it describing exactly the rows below. */
@@ -167,15 +162,18 @@ public class HistoryActivity extends AppCompatActivity {
     }
 
     /**
-     * Nothing to show is two different situations, and they need different copy: no trips have
-     * ever been saved, or the search matched none of the ones that have.
+     * Nothing to show is three different situations, and they need different copy: no trips have
+     * ever been saved, Settings hides the years they are in, or the search matched none of them.
      */
     private void updateEmptyState(String query) {
         boolean hasResults = !currentFilteredTrips.isEmpty();
         layoutEmpty.setVisibility(hasResults ? View.GONE : View.VISIBLE);
         if (hasResults) return;
 
-        if (allTrips.isEmpty()) {
+        if (allTrips.isEmpty() && minYear > 0) {
+            tvEmptyTitle.setText(getString(R.string.history_empty_years_title, minYear));
+            tvEmptyBody.setText(R.string.history_empty_years_body);
+        } else if (allTrips.isEmpty()) {
             tvEmptyTitle.setText(R.string.history_empty_title);
             tvEmptyBody.setText(R.string.history_empty_body);
         } else {

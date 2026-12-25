@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.View;
@@ -601,8 +602,11 @@ public class MainActivity extends AppCompatActivity {
     private void showSettingsDialog() {
         EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
+        // Typing a new year replaces the old one instead of being added in front of it.
+        input.setSelectAllOnFocus(true);
         input.setTextColor(getColor(R.color.ink));
-        int currentMinYear = prefs.getInt("MIN_YEAR", 0);
+        int currentMinYear = AppSettings.getMinYear(this);
         if (currentMinYear > 0) input.setText(String.valueOf(currentMinYear));
 
         int pad = getResources().getDimensionPixelSize(R.dimen.space_5);
@@ -618,11 +622,11 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.dialog_btn_save, (dialog, which) -> {
                     String value = input.getText().toString().trim();
                     if (value.isEmpty()) {
-                        prefs.edit().putInt("MIN_YEAR", 0).apply();
+                        AppSettings.setMinYear(this, 0);
                         return;
                     }
                     try {
-                        prefs.edit().putInt("MIN_YEAR", Integer.parseInt(value)).apply();
+                        AppSettings.setMinYear(this, Integer.parseInt(value));
                     } catch (NumberFormatException ignored) {
                         // Leave the previous setting in place rather than clearing it.
                     }
