@@ -24,9 +24,9 @@ android {
     signingConfigs {
         create("release") {
             storeFile = rootProject.file("traintracker.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "traintracker123"
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
             keyAlias = "traintracker"
-            keyPassword = System.getenv("KEY_PASSWORD") ?: "traintracker123"
+            keyPassword = System.getenv("KEY_PASSWORD")
         }
     }
 

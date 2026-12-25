@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.widget.RemoteViews;
 
 import java.util.Calendar;
@@ -24,7 +25,8 @@ public class TrainWidget extends AppWidgetProvider {
     static final String ACTION_TOGGLE_TIMER = "com.example.traintracker.ACTION_TOGGLE_TIMER";
 
     private static final int REQUEST_TOGGLE = 0;
-    private static final int REQUEST_OPEN = 1;
+    private static final int REQUEST_OPEN_TIMER = 1;
+    private static final int REQUEST_OPEN_MANUAL = 2;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -68,9 +70,9 @@ public class TrainWidget extends AppWidgetProvider {
             // The accent appears on the widget for the same single reason it appears anywhere: now.
             views.setTextViewText(R.id.widgetBtnAction, context.getString(R.string.widget_btn_stop));
             views.setInt(R.id.widgetBtnAction, "setBackgroundResource", R.drawable.bg_action_live);
-            views.setTextColor(R.id.widgetBtnAction, context.getColor(R.color.on_fill_action));
+            setTextColor(context, views, R.id.widgetBtnAction, R.color.on_fill_action);
             views.setTextViewText(R.id.widgetStatusText, context.getString(R.string.widget_running));
-            views.setTextColor(R.id.widgetStatusText, context.getColor(R.color.live));
+            setTextColor(context, views, R.id.widgetStatusText, R.color.live);
             // Stop really stops. It used to open the app and leave the timer running.
             views.setOnClickPendingIntent(R.id.widgetBtnAction, togglePendingIntent(context));
 
@@ -79,23 +81,23 @@ public class TrainWidget extends AppWidgetProvider {
             // than starting a new one over the top of it.
             views.setTextViewText(R.id.widgetBtnAction, context.getString(R.string.widget_btn_save));
             views.setInt(R.id.widgetBtnAction, "setBackgroundResource", R.drawable.bg_action_primary);
-            views.setTextColor(R.id.widgetBtnAction, context.getColor(R.color.on_fill_action));
+            setTextColor(context, views, R.id.widgetBtnAction, R.color.on_fill_action);
             views.setTextViewText(R.id.widgetStatusText,
                     context.getString(R.string.widget_pending, pendingMinutes));
-            views.setTextColor(R.id.widgetStatusText, context.getColor(R.color.ink_dim));
-            views.setOnClickPendingIntent(R.id.widgetBtnAction, openAppPendingIntent(context));
+            setTextColor(context, views, R.id.widgetStatusText, R.color.ink_dim);
+            views.setOnClickPendingIntent(R.id.widgetBtnAction, openAppPendingIntent(context, false));
 
         } else {
             views.setTextViewText(R.id.widgetBtnAction, context.getString(R.string.widget_btn_start));
             views.setInt(R.id.widgetBtnAction, "setBackgroundResource", R.drawable.bg_action_primary);
-            views.setTextColor(R.id.widgetBtnAction, context.getColor(R.color.on_fill_action));
+            setTextColor(context, views, R.id.widgetBtnAction, R.color.on_fill_action);
             views.setTextViewText(R.id.widgetStatusText, context.getString(R.string.widget_ready));
-            views.setTextColor(R.id.widgetStatusText, context.getColor(R.color.ink_faint));
+            setTextColor(context, views, R.id.widgetStatusText, R.color.ink_faint);
             views.setOnClickPendingIntent(R.id.widgetBtnAction, togglePendingIntent(context));
         }
 
         views.setTextViewText(R.id.widgetBtnManual, context.getString(R.string.widget_btn_manual));
-        views.setOnClickPendingIntent(R.id.widgetBtnManual, openAppPendingIntent(context));
+        views.setOnClickPendingIntent(R.id.widgetBtnManual, openAppPendingIntent(context, true));
 
         appWidgetManager.updateAppWidget(appWidgetId, views);
     }
@@ -107,11 +109,28 @@ public class TrainWidget extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static PendingIntent openAppPendingIntent(Context context) {
+    private static PendingIntent openAppPendingIntent(Context context, boolean manual) {
         Intent intent = new Intent(context, MainActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        return PendingIntent.getActivity(context, REQUEST_OPEN, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // SINGLE_TOP hands the intent to the log screen if it is already open. Without it
+        // CLEAR_TOP destroys and recreates the screen, and whatever was typed into it is lost.
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.putExtra(MainActivity.EXTRA_MANUAL_MODE, manual);
+        // Extras do not tell two pending intents apart, so each mode needs its own request code.
+        return PendingIntent.getActivity(context, manual ? REQUEST_OPEN_MANUAL : REQUEST_OPEN_TIMER,
+                intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * Passes the colour by resource where the platform allows it, so the launcher resolves it again
+     * when dark mode is switched. A fixed colour would stay behind while the backgrounds change.
+     */
+    private static void setTextColor(Context context, RemoteViews views, int viewId, int colorRes) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColor(viewId, "setTextColor", colorRes);
+        } else {
+            views.setTextColor(viewId, context.getColor(colorRes));
+        }
     }
 
     @Override

@@ -6,9 +6,7 @@ import androidx.room.Entity;
 import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
+import java.util.Calendar;
 
 @Entity(tableName = "trips")
 public class Trip {
@@ -72,11 +70,12 @@ public class Trip {
     public Trip() {}
 
     public void formatFields() {
-        this.route = start + " → " + stop;
+        // Rows imported from an older backup can have gaps; those show as a dash, not as "null".
+        this.route = orDash(start) + " → " + orDash(stop);
         // `details` is what History searches over, so it keeps carrying the service and the date.
-        this.details = type + " " + number + " · " + tripDate;
+        this.details = orDash(type) + " " + orDash(number) + " · " + orDash(tripDate);
         this.metaText = this.details;
-        this.timesText = startTime + " – " + endTime;
+        this.timesText = orDash(startTime) + " – " + orDash(endTime);
         this.kmFormatted = (km != null ? km : 0) + " km";
 
         if (duration != null && duration > 0) {
@@ -96,12 +95,16 @@ public class Trip {
             }
         }
 
-        try {
-            SimpleDateFormat sdf = new SimpleDateFormat("dd MMM yyyy HH:mm", Locale.getDefault());
-            Date parsedDate = sdf.parse(tripDate + " " + startTime);
-            this.timestamp = parsedDate != null ? parsedDate.getTime() : 0;
-        } catch (Exception e) {
+        Calendar date = TripTime.dateOf(this);
+        if (date != null) {
+            date.add(Calendar.MINUTE, Math.max(0, TripTime.minuteOfDay(startTime)));
+            this.timestamp = date.getTimeInMillis();
+        } else {
             this.timestamp = 0;
         }
+    }
+
+    private static String orDash(String value) {
+        return value != null ? value : "--";
     }
 }

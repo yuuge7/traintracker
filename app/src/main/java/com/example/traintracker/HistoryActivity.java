@@ -2,8 +2,6 @@ package com.example.traintracker;
 
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
-import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -18,19 +16,20 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.text.Normalizer;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
-import java.util.Date;
+import java.util.Comparator;
+import java.util.GregorianCalendar;
 import java.util.List;
-import java.util.Locale;
 
 public class HistoryActivity extends AppCompatActivity {
 
     TrainDao trainDao;
     ArrayList<Trip> allTrips;
+    /** Everything the search matched, newest first. */
+    ArrayList<Trip> matchingTrips;
+    /** What the list shows: the matches, or a ranking of them. */
     ArrayList<Trip> currentFilteredTrips;
     TripAdapter adapter;
 
@@ -76,38 +75,20 @@ public class HistoryActivity extends AppCompatActivity {
         });
 
         btnSortDuration.setOnClickListener(v -> {
-            if (currentFilteredTrips == null || currentFilteredTrips.isEmpty()) return;
-            SharedPreferences prefs = getSharedPreferences("TrainAppPrefs", MODE_PRIVATE);
-            int minYear = prefs.getInt("MIN_YEAR", 0);
-            if (minYear > 0) {
-                currentFilteredTrips.removeIf(t -> t.year < minYear);
-            }
-            Collections.sort(currentFilteredTrips, (t1, t2) -> {
-                if (isAscendingDuration) return Integer.compare(t1.duration, t2.duration);
-                else return Integer.compare(t2.duration, t1.duration);
-            });
+            if (matchingTrips.isEmpty()) return;
+            showRanking(Comparator.comparingInt(t -> orZero(t.duration)), isAscendingDuration);
             isAscendingDuration = !isAscendingDuration;
             // The active sort is shown by which chip is filled, not by an arrow glyph.
             btnSortDuration.setSelected(true);
             btnSortDistance.setSelected(false);
-            adapter.notifyDataSetChanged();
         });
 
         btnSortDistance.setOnClickListener(v -> {
-            if (currentFilteredTrips == null || currentFilteredTrips.isEmpty()) return;
-            SharedPreferences prefs = getSharedPreferences("TrainAppPrefs", MODE_PRIVATE);
-            int minYear = prefs.getInt("MIN_YEAR", 0);
-            if (minYear > 0) {
-                currentFilteredTrips.removeIf(t -> t.year < minYear);
-            }
-            Collections.sort(currentFilteredTrips, (t1, t2) -> {
-                if (isAscendingDistance) return Integer.compare(t1.km, t2.km);
-                else return Integer.compare(t2.km, t1.km);
-            });
+            if (matchingTrips.isEmpty()) return;
+            showRanking(Comparator.comparingInt(t -> orZero(t.km)), isAscendingDistance);
             isAscendingDistance = !isAscendingDistance;
             btnSortDistance.setSelected(true);
             btnSortDuration.setSelected(false);
-            adapter.notifyDataSetChanged();
         });
 
         listView.setOnItemClickListener((parent, view, position, id) -> {
@@ -131,37 +112,58 @@ public class HistoryActivity extends AppCompatActivity {
     }
 
     private void filterTrips(String query) {
-        currentFilteredTrips = new ArrayList<>();
-        int totalKm = 0;
-        int totalMinutes = 0;
+        matchingTrips = new ArrayList<>();
 
-        // --- NOU: Curățăm textul căutat de diacritice și îl facem litere mici ---
-        String cleanQuery = removeDiacritics(query).toLowerCase().trim();
-
+        // Compared without case or diacritics, so they never have to be typed.
+        String cleanQuery = Text.fold(query);
         for (Trip t : allTrips) {
-            // Curățăm și textele din baza de date înainte să le comparăm
-            String cleanRoute = removeDiacritics(t.route).toLowerCase();
-            String cleanDetails = removeDiacritics(t.details).toLowerCase();
-
-            if (cleanRoute.contains(cleanQuery) || cleanDetails.contains(cleanQuery)) {
-                currentFilteredTrips.add(t);
-                totalKm += t.km;
-                totalMinutes += t.duration;
+            if (Text.fold(t.route).contains(cleanQuery) || Text.fold(t.details).contains(cleanQuery)) {
+                matchingTrips.add(t);
             }
         }
-
-        Collections.sort(currentFilteredTrips, (t1, t2) -> Long.compare(t2.timestamp, t1.timestamp));
-
-        adapter = new TripAdapter(this, currentFilteredTrips);
-        listView.setAdapter(adapter);
+        Collections.sort(matchingTrips, (t1, t2) -> Long.compare(t2.timestamp, t1.timestamp));
 
         btnSortDuration.setSelected(false);
         btnSortDistance.setSelected(false);
         isAscendingDuration = true;
         isAscendingDistance = true;
 
-        updateStatsUI(totalKm, totalMinutes);
+        showTrips(matchingTrips);
         updateEmptyState(query);
+    }
+
+    /** Ranks the matches, leaving out the years the user excluded from rankings in Settings. */
+    private void showRanking(Comparator<Trip> order, boolean ascending) {
+        int minYear = TimerState.prefs(this).getInt("MIN_YEAR", 0);
+        ArrayList<Trip> ranked = new ArrayList<>(matchingTrips);
+        if (minYear > 0) ranked.removeIf(t -> orZero(t.year) < minYear);
+        Collections.sort(ranked, ascending ? order : order.reversed());
+
+        showTrips(ranked);
+        layoutEmpty.setVisibility(ranked.isEmpty() ? View.VISIBLE : View.GONE);
+        if (ranked.isEmpty()) {
+            tvEmptyTitle.setText(getString(R.string.history_no_ranked_title, minYear));
+            tvEmptyBody.setText(R.string.history_no_ranked_body);
+        }
+    }
+
+    /** Fills the list, and keeps the totals above it describing exactly the rows below. */
+    private void showTrips(ArrayList<Trip> trips) {
+        currentFilteredTrips = trips;
+        adapter = new TripAdapter(this, trips);
+        listView.setAdapter(adapter);
+
+        int totalKm = 0;
+        int totalMinutes = 0;
+        for (Trip t : trips) {
+            totalKm += orZero(t.km);
+            totalMinutes += orZero(t.duration);
+        }
+        updateStatsUI(totalKm, totalMinutes);
+    }
+
+    private static int orZero(Integer value) {
+        return value != null ? value : 0;
     }
 
     /**
@@ -199,12 +201,12 @@ public class HistoryActivity extends AppCompatActivity {
         TextView btnStart = view.findViewById(R.id.btnEditStartTime);
         TextView btnEnd = view.findViewById(R.id.btnEditEndTime);
 
+        ((RadioButton) view.findViewById(R.id.rbEditR)).setChecked(true);
         if (trip.type != null) {
             if (trip.type.equals("R-E")) ((RadioButton)view.findViewById(R.id.rbEditRE)).setChecked(true);
             else if (trip.type.equals("IR")) ((RadioButton)view.findViewById(R.id.rbEditIR)).setChecked(true);
             else if (trip.type.equals("IC")) ((RadioButton)view.findViewById(R.id.rbEditIC)).setChecked(true);
             else if (trip.type.equals("IRN")) ((RadioButton)view.findViewById(R.id.rbEditIRN)).setChecked(true);
-            else ((RadioButton)view.findViewById(R.id.rbEditR)).setChecked(true);
         }
 
         etNumber.setText(trip.number);
@@ -212,130 +214,95 @@ public class HistoryActivity extends AppCompatActivity {
         btnStart.setText(trip.startTime);
         btnEnd.setText(trip.endTime);
 
-        final Calendar calStart = Calendar.getInstance();
-        final Calendar calEnd = Calendar.getInstance();
-        SimpleDateFormat sdfDate = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault());
-        SimpleDateFormat sdfTime = new SimpleDateFormat("HH:mm", Locale.getDefault());
-
-        try {
-            Date d = sdfDate.parse(trip.tripDate);
-            if (d != null) {
-                calStart.setTime(d);
-                calEnd.setTime(d);
-            }
-            Date s = sdfTime.parse(trip.startTime);
-            if (s != null) {
-                Calendar t = Calendar.getInstance(); t.setTime(s);
-                calStart.set(Calendar.HOUR_OF_DAY, t.get(Calendar.HOUR_OF_DAY));
-                calStart.set(Calendar.MINUTE, t.get(Calendar.MINUTE));
-            }
-            Date e = sdfTime.parse(trip.endTime);
-            if (e != null) {
-                Calendar t = Calendar.getInstance(); t.setTime(e);
-                calEnd.set(Calendar.HOUR_OF_DAY, t.get(Calendar.HOUR_OF_DAY));
-                calEnd.set(Calendar.MINUTE, t.get(Calendar.MINUTE));
-            }
-        } catch (Exception ignored) {}
+        // Only what is changed here gets written back. A field that cannot be read stays as it was
+        // stored instead of being replaced with the current date or time.
+        final Calendar storedDate = TripTime.dateOf(trip);
+        final Calendar[] pickedDate = {null};
+        final int storedStart = TripTime.minuteOfDay(trip.startTime);
+        final int storedEnd = TripTime.minuteOfDay(trip.endTime);
+        final int[] start = {storedStart};
+        final int[] end = {storedEnd};
 
         btnDate.setOnClickListener(v -> {
+            Calendar shown = pickedDate[0] != null ? pickedDate[0]
+                    : storedDate != null ? storedDate : Calendar.getInstance();
             new DatePickerDialog(this, (vw, y, m, d) -> {
-                calStart.set(y, m, d);
-                calEnd.set(y, m, d);
-                btnDate.setText(sdfDate.format(calStart.getTime()));
-            }, calStart.get(Calendar.YEAR), calStart.get(Calendar.MONTH), calStart.get(Calendar.DAY_OF_MONTH)).show();
+                pickedDate[0] = new GregorianCalendar(y, m, d);
+                btnDate.setText(TripTime.formatDate(pickedDate[0]));
+            }, shown.get(Calendar.YEAR), shown.get(Calendar.MONTH), shown.get(Calendar.DAY_OF_MONTH)).show();
         });
+        btnStart.setOnClickListener(v -> pickTime(btnStart, start));
+        btnEnd.setOnClickListener(v -> pickTime(btnEnd, end));
 
-        btnStart.setOnClickListener(v -> {
-            new TimePickerDialog(this, (vw, h, m) -> {
-                calStart.set(Calendar.HOUR_OF_DAY, h);
-                calStart.set(Calendar.MINUTE, m);
-                btnStart.setText(sdfTime.format(calStart.getTime()));
-            }, calStart.get(Calendar.HOUR_OF_DAY), calStart.get(Calendar.MINUTE), true).show();
-        });
-
-        btnEnd.setOnClickListener(v -> {
-            new TimePickerDialog(this, (vw, h, m) -> {
-                calEnd.set(Calendar.HOUR_OF_DAY, h);
-                calEnd.set(Calendar.MINUTE, m);
-                btnEnd.setText(sdfTime.format(calEnd.getTime()));
-            }, calEnd.get(Calendar.HOUR_OF_DAY), calEnd.get(Calendar.MINUTE), true).show();
-        });
-
-        new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_edit_title)
                 .setView(view)
-                .setPositiveButton(R.string.dialog_btn_save, (dialog, which) -> {
-                    int selectedId = rgType.getCheckedRadioButtonId();
-                    RadioButton rbSelected = view.findViewById(selectedId);
-                    String nType = rbSelected.getText().toString();
-
-                    String nNum = etNumber.getText().toString().trim();
-
-                    if(nNum.isEmpty()) {
-                        Toast.makeText(HistoryActivity.this, R.string.msg_error_edit_train_num, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    int nKm = trip.km;
-
-                    long diff = calEnd.getTimeInMillis() - calStart.getTimeInMillis();
-                    if (diff < 0) diff += 24 * 60 * 60 * 1000L;
-                    int nDur = (int) (diff / (1000 * 60));
-
-                    String nDateStr = sdfDate.format(calStart.getTime());
-                    String nStartStr = sdfTime.format(calStart.getTime());
-                    String nEndStr = sdfTime.format(calEnd.getTime());
-                    int nMonth = calStart.get(Calendar.MONTH);
-                    int nYear = calStart.get(Calendar.YEAR);
-
-                    trip.type = nType;
-                    trip.number = nNum;
-                    trip.km = nKm;
-                    trip.duration = nDur;
-                    trip.tripDate = nDateStr;
-                    trip.startTime = nStartStr;
-                    trip.endTime = nEndStr;
-                    trip.month = nMonth;
-                    trip.year = nYear;
-
-                    trainDao.updateTrip(trip);
-                    Toast.makeText(HistoryActivity.this, R.string.msg_trip_updated, Toast.LENGTH_SHORT).show();
-
-                    loadData();
-                    updateWidget();
-                })
+                .setPositiveButton(R.string.dialog_btn_save, null)
                 .setNegativeButton(R.string.dialog_btn_cancel, null)
                 .show();
+
+        // Set after show(), because a listener given to the builder always closes the dialog, and a
+        // validation error would then throw away everything else that was edited.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String number = etNumber.getText().toString().trim();
+            if (number.isEmpty()) {
+                Toast.makeText(this, R.string.msg_error_edit_train_num, Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            boolean timesChanged = start[0] != storedStart || end[0] != storedEnd;
+            if (timesChanged && start[0] == end[0]) {
+                Toast.makeText(this, R.string.msg_error_invalid_time, Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            RadioButton selectedType = view.findViewById(rgType.getCheckedRadioButtonId());
+            trip.type = selectedType.getText().toString();
+            trip.number = number;
+            if (timesChanged) {
+                if (start[0] >= 0) trip.startTime = TripTime.formatMinuteOfDay(start[0]);
+                if (end[0] >= 0) trip.endTime = TripTime.formatMinuteOfDay(end[0]);
+                if (start[0] >= 0 && end[0] >= 0) {
+                    trip.duration = TripTime.minutesBetween(start[0], end[0]);
+                }
+            }
+            if (pickedDate[0] != null) {
+                trip.tripDate = TripTime.formatDate(pickedDate[0]);
+                trip.month = pickedDate[0].get(Calendar.MONTH);
+                trip.year = pickedDate[0].get(Calendar.YEAR);
+            }
+
+            trainDao.updateTrip(trip);
+            Toast.makeText(this, R.string.msg_trip_updated, Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+            loadData();
+            TrainWidget.refreshAll(this);
+        });
+    }
+
+    private void pickTime(TextView field, int[] minuteOfDay) {
+        int shown = minuteOfDay[0];
+        if (shown < 0) {
+            Calendar now = Calendar.getInstance();
+            shown = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        }
+        new TimePickerDialog(this, (view, hour, minute) -> {
+            minuteOfDay[0] = hour * 60 + minute;
+            field.setText(TripTime.formatMinuteOfDay(minuteOfDay[0]));
+        }, shown / 60, shown % 60, true).show();
     }
 
     private void showDeleteDialog(final Trip trip) {
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.dialog_delete_title))
-                .setMessage(getString(R.string.dialog_delete_msg, trip.route, trip.km))
+                .setMessage(getString(R.string.dialog_delete_msg, trip.route, trip.kmFormatted))
                 .setPositiveButton(getString(R.string.dialog_btn_yes), (dialog, which) -> {
                     trainDao.deleteTrip(trip.id);
                     Toast.makeText(HistoryActivity.this, getString(R.string.msg_deleted), Toast.LENGTH_SHORT).show();
                     loadData();
-                    updateWidget();
+                    TrainWidget.refreshAll(this);
                 })
                 .setNegativeButton(getString(R.string.dialog_btn_no), null)
                 .show();
-    }
-
-    private void updateWidget() {
-        Intent intent = new Intent(this, TrainWidget.class);
-        intent.setAction(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE);
-        int[] ids = android.appwidget.AppWidgetManager.getInstance(getApplication()).getAppWidgetIds(new android.content.ComponentName(getApplication(), TrainWidget.class));
-        intent.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
-        sendBroadcast(intent);
-    }
-
-    // --- METODA MAGICĂ PENTRU ELIMINAREA DIACRITICELOR ---
-    private String removeDiacritics(String str) {
-        if (str == null) return "";
-        // Descompune caracterele (ex: 'ș' devine 's' + accent)
-        String normalized = Normalizer.normalize(str, Normalizer.Form.NFD);
-        // Șterge toate accentele
-        return normalized.replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
     }
 }

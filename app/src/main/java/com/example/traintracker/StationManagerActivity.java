@@ -1,6 +1,7 @@
 package com.example.traintracker;
 
 import android.os.Bundle;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -21,6 +22,9 @@ import java.util.List;
 import java.util.Map;
 
 public class StationManagerActivity extends AppCompatActivity {
+
+    /** Longer than any line in the country, and short enough that the figure always fits an int. */
+    private static final int MAX_KM_DIGITS = 4;
 
     TrainDao trainDao;
     EditText etNewStation;
@@ -63,9 +67,9 @@ public class StationManagerActivity extends AppCompatActivity {
                 return;
             }
 
-            Station station = new Station(newStation);
-            long id = trainDao.insertStation(station);
-            boolean success = id != -1;
+            // The built-in stations are not in the table, so its unique index cannot catch those.
+            boolean success = !stationExists(newStation)
+                    && trainDao.insertStation(new Station(newStation)) != -1;
             if (success) {
                 Toast.makeText(this, R.string.stations_msg_added, Toast.LENGTH_SHORT).show();
                 etNewStation.setText("");
@@ -80,24 +84,30 @@ public class StationManagerActivity extends AppCompatActivity {
             String baseStation = spinnerBaseStation.getSelectedItem().toString();
 
             int savedCount = 0;
+            int clearedCount = 0;
 
             for (Map.Entry<String, EditText> entry : distanceInputs.entrySet()) {
                 String otherStation = entry.getKey();
                 String kmStr = entry.getValue().getText().toString().trim();
+                int km = kmStr.isEmpty() ? 0 : Integer.parseInt(kmStr);
 
-                if (!kmStr.isEmpty()) {
-                    int km = Integer.parseInt(kmStr);
-                    trainDao.deleteDistance(baseStation, otherStation);
-                    trainDao.insertDistance(new Distance(baseStation, otherStation, km));
+                if (km > 0) {
+                    trainDao.setDistance(baseStation, otherStation, km);
                     savedCount++;
+                } else if (trainDao.getDistance(baseStation, otherStation) != null) {
+                    // Emptying a field is how a distance entered by mistake is taken back.
+                    trainDao.setDistance(baseStation, otherStation, null);
+                    clearedCount++;
                 }
             }
 
-            if (savedCount > 0) {
-                Toast.makeText(this, getString(R.string.stations_msg_saved, savedCount), Toast.LENGTH_SHORT).show();
-            } else {
+            if (savedCount == 0 && clearedCount == 0) {
                 Toast.makeText(this, R.string.stations_msg_none_filled, Toast.LENGTH_SHORT).show();
+                return;
             }
+            Toast.makeText(this, getString(R.string.stations_msg_saved, savedCount), Toast.LENGTH_SHORT).show();
+            // A cleared distance on a built-in route goes back to its original figure.
+            if (clearedCount > 0) buildDistancesList(baseStation);
         });
     }
 
@@ -118,6 +128,14 @@ public class StationManagerActivity extends AppCompatActivity {
             }
         }
         return combined;
+    }
+
+    private boolean stationExists(String name) {
+        String folded = Text.fold(name);
+        for (String station : getCombinedStations()) {
+            if (Text.fold(station).equals(folded)) return true;
+        }
+        return false;
     }
 
     private void loadStationsIntoSpinner(String stationToSelect) {
@@ -161,6 +179,9 @@ public class StationManagerActivity extends AppCompatActivity {
             EditText etKm = new EditText(this);
             etKm.setHint(R.string.lbl_km);
             etKm.setInputType(InputType.TYPE_CLASS_NUMBER);
+            etKm.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_KM_DIGITS)});
+            etKm.setId(View.generateViewId());
+            tvStation.setLabelFor(etKm.getId());
             etKm.setGravity(Gravity.CENTER);
 
             etKm.setTextColor(inkPrimary);

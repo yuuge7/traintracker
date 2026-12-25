@@ -5,14 +5,11 @@ import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.ParcelFileDescriptor;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -26,19 +23,18 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.Locale;
 
@@ -49,10 +45,21 @@ import java.util.Locale;
  */
 public class MainActivity extends AppCompatActivity {
 
-    private static final String DATE_PATTERN = "dd MMM yyyy";
+    /** Set by the widget: true opens the screen on manual entry, false on the timer. */
+    static final String EXTRA_MANUAL_MODE = "com.example.traintracker.EXTRA_MANUAL_MODE";
+
+    private static final String STATE_ORIGIN = "origin";
+    private static final String STATE_DESTINATION = "destination";
+    private static final String STATE_MANUAL_MODE = "manualMode";
+    private static final String STATE_DATE_CHOSEN = "dateChosen";
+    private static final String STATE_DATE = "date";
+    private static final String STATE_START_MINUTE = "startMinute";
+    private static final String STATE_END_MINUTE = "endMinute";
+
+    /** A departure or arrival that has not been picked yet. */
+    private static final int NOT_SET = -1;
     /** Matches the bound in {@link Trip}: above this the recorded times cannot be right. */
     private static final int MAX_PLAUSIBLE_SPEED_KMH = 200;
-    private static final String TIME_PATTERN = "HH:mm";
 
     private TextView fieldOrigin, fieldDestination, tvDistance;
     private TextView tabTimer, tabManual;
@@ -76,8 +83,11 @@ public class MainActivity extends AppCompatActivity {
     private int liveDurationMinutes = 0;
 
     private String selectedDateString = "";
-    private Calendar calStartManual, calEndManual;
+    /** Minutes of the day. Whole minutes, so the seconds at which they were picked cannot matter. */
+    private int manualStartMinute = NOT_SET, manualEndMinute = NOT_SET;
     private int manualYear, manualMonth, manualDay;
+    /** Until a date is picked the manual form follows today, even if the app stays open overnight. */
+    private boolean dateChosen = false;
 
     private final Handler ticker = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
@@ -94,16 +104,11 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         trainDao = AppDatabase.getInstance(this).trainDao();
-        prefs = getSharedPreferences("TrainAppPrefs", MODE_PRIVATE);
+        prefs = TimerState.prefs(this);
 
         bindViews();
 
-        Calendar now = Calendar.getInstance();
-        manualYear = now.get(Calendar.YEAR);
-        manualMonth = now.get(Calendar.MONTH);
-        manualDay = now.get(Calendar.DAY_OF_MONTH);
-        selectedDateString = new SimpleDateFormat(DATE_PATTERN, Locale.getDefault()).format(now.getTime());
-        btnSelectDate.setText(selectedDateString);
+        setManualDate(Calendar.getInstance());
 
         List<String> stations = getStations();
         selectedOrigin = stations.get(0);
@@ -118,7 +123,49 @@ public class MainActivity extends AppCompatActivity {
         etTrainNumber.addTextChangedListener(new SimpleWatcher(this::renderRecordPreview));
         radioGroupType.setOnCheckedChangeListener((group, id) -> renderRecordPreview());
 
-        setMode(false);
+        if (savedInstanceState != null) {
+            restoreForm(savedInstanceState);
+        } else {
+            setMode(getIntent().getBooleanExtra(EXTRA_MANUAL_MODE, false));
+        }
+    }
+
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.hasExtra(EXTRA_MANUAL_MODE)) {
+            switchMode(intent.getBooleanExtra(EXTRA_MANUAL_MODE, false));
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_ORIGIN, selectedOrigin);
+        outState.putString(STATE_DESTINATION, selectedDestination);
+        outState.putBoolean(STATE_MANUAL_MODE, manualMode);
+        outState.putBoolean(STATE_DATE_CHOSEN, dateChosen);
+        outState.putIntArray(STATE_DATE, new int[]{manualYear, manualMonth, manualDay});
+        outState.putInt(STATE_START_MINUTE, manualStartMinute);
+        outState.putInt(STATE_END_MINUTE, manualEndMinute);
+    }
+
+    /** Rotation, or dark mode switching on, recreates the screen; a half-filled form survives it. */
+    private void restoreForm(Bundle state) {
+        selectedOrigin = state.getString(STATE_ORIGIN, selectedOrigin);
+        selectedDestination = state.getString(STATE_DESTINATION, selectedDestination);
+        renderRoute();
+
+        setMode(state.getBoolean(STATE_MANUAL_MODE));
+
+        int[] date = state.getIntArray(STATE_DATE);
+        dateChosen = state.getBoolean(STATE_DATE_CHOSEN);
+        if (dateChosen && date != null) {
+            setManualDate(new GregorianCalendar(date[0], date[1], date[2]));
+        }
+        setManualTimes(state.getInt(STATE_START_MINUTE, NOT_SET),
+                state.getInt(STATE_END_MINUTE, NOT_SET));
     }
 
     private void bindViews() {
@@ -240,8 +287,13 @@ public class MainActivity extends AppCompatActivity {
     // --- Mode ----------------------------------------------------------------------------------
 
     private void wireMode() {
-        tabTimer.setOnClickListener(v -> setMode(false));
-        tabManual.setOnClickListener(v -> setMode(true));
+        tabTimer.setOnClickListener(v -> switchMode(false));
+        tabManual.setOnClickListener(v -> switchMode(true));
+    }
+
+    /** Pressing the mode that is already on leaves the times picked in it alone. */
+    private void switchMode(boolean manual) {
+        if (manual != manualMode) setMode(manual);
     }
 
     private void setMode(boolean manual) {
@@ -251,13 +303,7 @@ public class MainActivity extends AppCompatActivity {
         layoutTimer.setVisibility(manual ? View.GONE : View.VISIBLE);
         layoutManualInputs.setVisibility(manual ? View.VISIBLE : View.GONE);
 
-        if (manual) {
-            calStartManual = null;
-            calEndManual = null;
-            btnStartTime.setText(R.string.placeholder_time_empty);
-            btnEndTime.setText(R.string.placeholder_time_empty);
-            btnSelectDate.setText(selectedDateString);
-        }
+        if (manual) setManualTimes(NOT_SET, NOT_SET);
         renderRecordPreview();
     }
 
@@ -336,49 +382,56 @@ public class MainActivity extends AppCompatActivity {
 
     // --- Manual entry --------------------------------------------------------------------------
 
-    private void showDatePicker() {
-        DatePickerDialog dialog = new DatePickerDialog(this, (view, year, month, day) -> {
-            manualYear = year;
-            manualMonth = month;
-            manualDay = day;
+    private void setManualDate(Calendar date) {
+        manualYear = date.get(Calendar.YEAR);
+        manualMonth = date.get(Calendar.MONTH);
+        manualDay = date.get(Calendar.DAY_OF_MONTH);
+        selectedDateString = TripTime.formatDate(date);
+        btnSelectDate.setText(selectedDateString);
+    }
 
-            Calendar picked = Calendar.getInstance();
-            picked.set(year, month, day);
-            selectedDateString = new SimpleDateFormat(DATE_PATTERN, Locale.getDefault())
-                    .format(picked.getTime());
-            btnSelectDate.setText(selectedDateString);
-        }, manualYear, manualMonth, manualDay);
-        dialog.show();
+    private void setManualTimes(int startMinute, int endMinute) {
+        manualStartMinute = startMinute;
+        manualEndMinute = endMinute;
+        btnStartTime.setText(timeText(startMinute));
+        btnEndTime.setText(timeText(endMinute));
+        renderRecordPreview();
+    }
+
+    private String timeText(int minuteOfDay) {
+        return minuteOfDay == NOT_SET
+                ? getString(R.string.placeholder_time_empty)
+                : TripTime.formatMinuteOfDay(minuteOfDay);
+    }
+
+    private void showDatePicker() {
+        new DatePickerDialog(this, (view, year, month, day) -> {
+            dateChosen = true;
+            setManualDate(new GregorianCalendar(year, month, day));
+        }, manualYear, manualMonth, manualDay).show();
     }
 
     private void showTimePicker(boolean isStart) {
-        Calendar reference = Calendar.getInstance();
+        int shown = isStart ? manualStartMinute : manualEndMinute;
+        if (shown == NOT_SET) {
+            Calendar now = Calendar.getInstance();
+            shown = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        }
         new TimePickerDialog(this, (view, hour, minute) -> {
-            Calendar picked = Calendar.getInstance();
-            picked.set(Calendar.HOUR_OF_DAY, hour);
-            picked.set(Calendar.MINUTE, minute);
-
-            String text = new SimpleDateFormat(TIME_PATTERN, Locale.getDefault())
-                    .format(picked.getTime());
+            int picked = hour * 60 + minute;
             if (isStart) {
-                calStartManual = picked;
-                btnStartTime.setText(text);
+                setManualTimes(picked, manualEndMinute);
             } else {
-                calEndManual = picked;
-                btnEndTime.setText(text);
+                setManualTimes(manualStartMinute, picked);
             }
-            renderRecordPreview();
-        }, reference.get(Calendar.HOUR_OF_DAY), reference.get(Calendar.MINUTE), true).show();
+        }, shown / 60, shown % 60, true).show();
     }
 
     /** Minutes for the journey as currently filled in, or 0 when it is not yet known. */
     private int currentDurationMinutes() {
         if (!manualMode) return liveDurationMinutes;
-        if (calStartManual == null || calEndManual == null) return 0;
-
-        long diff = calEndManual.getTimeInMillis() - calStartManual.getTimeInMillis();
-        if (diff < 0) diff += 24 * 60 * 60 * 1000L;   // an overnight service
-        return (int) (diff / 60000L);
+        if (manualStartMinute == NOT_SET || manualEndMinute == NOT_SET) return 0;
+        return TripTime.minutesBetween(manualStartMinute, manualEndMinute);
     }
 
     // --- The record preview --------------------------------------------------------------------
@@ -443,10 +496,9 @@ public class MainActivity extends AppCompatActivity {
         int durationToSave;
         String startTimeStr, endTimeStr, tripDate;
         int monthToSave, yearToSave;
-        SimpleDateFormat timeFormat = new SimpleDateFormat(TIME_PATTERN, Locale.getDefault());
 
         if (manualMode) {
-            if (calStartManual == null || calEndManual == null) {
+            if (manualStartMinute == NOT_SET || manualEndMinute == NOT_SET) {
                 toast(R.string.msg_error_select_times);
                 return;
             }
@@ -455,8 +507,8 @@ public class MainActivity extends AppCompatActivity {
                 toast(R.string.msg_error_invalid_time);
                 return;
             }
-            startTimeStr = timeFormat.format(calStartManual.getTime());
-            endTimeStr = timeFormat.format(calEndManual.getTime());
+            startTimeStr = TripTime.formatMinuteOfDay(manualStartMinute);
+            endTimeStr = TripTime.formatMinuteOfDay(manualEndMinute);
             tripDate = selectedDateString;
             monthToSave = manualMonth;
             yearToSave = manualYear;
@@ -471,14 +523,19 @@ public class MainActivity extends AppCompatActivity {
             }
             durationToSave = liveDurationMinutes;
 
-            long now = System.currentTimeMillis();
-            endTimeStr = timeFormat.format(new Date(now));
-            startTimeStr = timeFormat.format(new Date(now - durationToSave * 60000L));
+            // Filed under when the journey happened, which is not when Save was pressed: a timer
+            // stopped from the widget can wait here for hours.
+            Calendar end = Calendar.getInstance();
+            end.setTimeInMillis(TimerState.getPendingEnd(prefs));
+            Calendar start = (Calendar) end.clone();
+            start.add(Calendar.MINUTE, -durationToSave);
 
-            Calendar today = Calendar.getInstance();
-            tripDate = new SimpleDateFormat(DATE_PATTERN, Locale.getDefault()).format(today.getTime());
-            monthToSave = today.get(Calendar.MONTH);
-            yearToSave = today.get(Calendar.YEAR);
+            startTimeStr = TripTime.formatMinuteOfDay(minuteOfDay(start));
+            endTimeStr = TripTime.formatMinuteOfDay(minuteOfDay(end));
+            // The day of departure, as in manual entry, for a journey that crosses midnight.
+            tripDate = TripTime.formatDate(start);
+            monthToSave = start.get(Calendar.MONTH);
+            yearToSave = start.get(Calendar.YEAR);
         }
 
         Trip trip = new Trip();
@@ -498,20 +555,23 @@ public class MainActivity extends AppCompatActivity {
         toast(R.string.msg_saved);
 
         etTrainNumber.setText("");
-        // The measurement has been written into a trip, so it is no longer pending anywhere.
-        TimerState.clearPending(prefs);
-        liveDurationMinutes = 0;
         if (manualMode) {
             // Manual entry is used to batch-add a day at a time, so the date is deliberately kept.
-            calStartManual = null;
-            calEndManual = null;
-            btnStartTime.setText(R.string.placeholder_time_empty);
-            btnEndTime.setText(R.string.placeholder_time_empty);
+            // A timed journey still waiting to be saved is a different trip and is kept as well.
+            setManualTimes(NOT_SET, NOT_SET);
+        } else {
+            // The measurement has been written into a trip, so it is no longer pending anywhere.
+            TimerState.clearPending(prefs);
+            liveDurationMinutes = 0;
         }
 
         refreshTotals();
         refreshTimerState();
         updateWidget();
+    }
+
+    private static int minuteOfDay(Calendar calendar) {
+        return calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE);
     }
 
     // --- Totals and navigation -------------------------------------------------------------------
@@ -592,11 +652,16 @@ public class MainActivity extends AppCompatActivity {
             });
 
     private void startExport() {
+        // Checked before the file picker, which creates the file as soon as a name is confirmed.
+        if (trainDao.countAllRows() == 0) {
+            toast(R.string.msg_no_export_data);
+            return;
+        }
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/octet-stream");
         String fileName = "TrainBackup_"
-                + new SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(new Date()) + ".db";
+                + new SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(new Date()) + ".db";
         intent.putExtra(Intent.EXTRA_TITLE, fileName);
         exportLauncher.launch(intent);
     }
@@ -618,93 +683,35 @@ public class MainActivity extends AppCompatActivity {
 
     private void performExport(Uri uri) {
         try {
-            AppDatabase.destroyInstance();
-            File dbFile = getDatabasePath("TrainTrips.db");
-            if (!dbFile.exists()) {
-                toast(R.string.msg_no_export_data);
-                trainDao = AppDatabase.getInstance(this).trainDao();
-                return;
-            }
-            try (FileInputStream fis = new FileInputStream(dbFile);
-                 ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "w");
-                 FileOutputStream fos = new FileOutputStream(pfd.getFileDescriptor())) {
-                byte[] buffer = new byte[8192];
-                int length;
-                while ((length = fis.read(buffer)) > 0) fos.write(buffer, 0, length);
-            }
-            trainDao = AppDatabase.getInstance(this).trainDao();
+            Backup.exportTo(this, uri);
             toast(R.string.msg_backup_success);
-        } catch (IOException e) {
-            trainDao = AppDatabase.getInstance(this).trainDao();
+        } catch (IOException | RuntimeException e) {
+            // Document providers report a refused or vanished file with unchecked exceptions too.
             Toast.makeText(this, getString(R.string.msg_export_error, describe(e)),
                     Toast.LENGTH_LONG).show();
+        } finally {
+            trainDao = AppDatabase.getInstance(this).trainDao();
         }
     }
 
     private void performImport(Uri uri) {
-        File tempFile = new File(getCacheDir(), "import_temp.db");
         try {
-            try (ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "r")) {
-                if (pfd == null) {
-                    toast(R.string.msg_import_error);
-                    return;
-                }
-                try (FileInputStream fis = new FileInputStream(pfd.getFileDescriptor());
-                     FileOutputStream fos = new FileOutputStream(tempFile)) {
-                    byte[] buffer = new byte[8192];
-                    int length;
-                    while ((length = fis.read(buffer)) > 0) fos.write(buffer, 0, length);
-                }
-            }
-
-            SQLiteDatabase source = SQLiteDatabase.openDatabase(
-                    tempFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
-            AppDatabase.getInstance(this).clearAllTables();
-
-            try (Cursor cursor = source.rawQuery("SELECT * FROM trips", null)) {
-                while (cursor.moveToNext()) {
-                    Trip trip = new Trip();
-                    trip.start = stringFrom(cursor, "start");
-                    trip.stop = stringFrom(cursor, "stop");
-                    trip.type = stringFrom(cursor, "type");
-                    trip.number = stringFrom(cursor, "number");
-                    trip.km = intFrom(cursor, "km");
-                    trip.duration = intFrom(cursor, "duration");
-                    trip.tripDate = stringFrom(cursor, "trip_date");
-                    trip.startTime = stringFrom(cursor, "start_time");
-                    trip.endTime = stringFrom(cursor, "end_time");
-                    trip.month = intFrom(cursor, "month");
-                    trip.year = intFrom(cursor, "year");
-                    trainDao.insertTrip(trip);
-                }
-            }
-
-            try (Cursor cursor = source.rawQuery("SELECT * FROM stations", null)) {
-                while (cursor.moveToNext()) {
-                    String name = stringFrom(cursor, "name");
-                    if (name != null) trainDao.insertStation(new Station(name));
-                }
-            }
-
-            try (Cursor cursor = source.rawQuery("SELECT * FROM distances", null)) {
-                while (cursor.moveToNext()) {
-                    trainDao.insertDistance(new Distance(
-                            stringFrom(cursor, "station1"),
-                            stringFrom(cursor, "station2"),
-                            intFrom(cursor, "km")));
-                }
-            }
-
-            source.close();
+            Backup.importFrom(this, uri);
             toast(R.string.msg_import_success);
-            refreshTotals();
-            renderRoute();
-        } catch (Exception e) {
+        } catch (Backup.InvalidBackupException e) {
+            toast(R.string.msg_import_error);
+        } catch (IOException | RuntimeException e) {
             Toast.makeText(this, getString(R.string.msg_import_failed, describe(e)),
                     Toast.LENGTH_LONG).show();
-        } finally {
-            if (tempFile.exists() && !tempFile.delete()) tempFile.deleteOnExit();
         }
+
+        // The stations picked before the import may not exist in the data that replaced them.
+        List<String> stations = getStations();
+        if (!stations.contains(selectedOrigin)) selectedOrigin = stations.get(0);
+        if (!stations.contains(selectedDestination)) selectedDestination = stations.get(1);
+        refreshTotals();
+        renderRoute();
+        updateWidget();
     }
 
     /** Never put a raw stack trace on screen; a short reason is enough to act on. */
@@ -714,16 +721,6 @@ public class MainActivity extends AppCompatActivity {
             return e.getClass().getSimpleName();
         }
         return message.length() > 120 ? message.substring(0, 120) + "…" : message;
-    }
-
-    private String stringFrom(Cursor c, String column) {
-        int index = c.getColumnIndex(column);
-        return index != -1 ? c.getString(index) : null;
-    }
-
-    private Integer intFrom(Cursor c, String column) {
-        int index = c.getColumnIndex(column);
-        return (index != -1 && !c.isNull(index)) ? c.getInt(index) : null;
     }
 
     // --- Distances -----------------------------------------------------------------------------
@@ -764,6 +761,7 @@ public class MainActivity extends AppCompatActivity {
         // The widget can start or stop the timer while this screen is away, so the pending
         // measurement is re-read here rather than kept only in memory.
         liveDurationMinutes = TimerState.getPendingMinutes(prefs);
+        if (!dateChosen) setManualDate(Calendar.getInstance());
         refreshTotals();
         refreshTimerState();
         renderRoute();

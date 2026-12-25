@@ -6,6 +6,8 @@
 -->
 <resources>
 
+    <bool name="light_ground">false</bool>
+
     <!-- Surfaces -->
     <color name="ground">#12161B</color>
     <color name="surface">#1C2128</color>

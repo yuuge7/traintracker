@@ -18,6 +18,7 @@ final class TimerState {
     private static final String PREFS_NAME = "TrainAppPrefs";
     private static final String KEY_START_TIME = "START_TIME";
     private static final String KEY_PENDING_MINUTES = "PENDING_MINUTES";
+    private static final String KEY_PENDING_END = "PENDING_END";
 
     private TimerState() {}
 
@@ -38,11 +39,20 @@ final class TimerState {
         return prefs.getInt(KEY_PENDING_MINUTES, 0);
     }
 
+    /**
+     * When the pending measurement was stopped. The trip may only be saved hours later, and it has
+     * to be filed under the time it happened rather than the time it was saved.
+     */
+    static long getPendingEnd(SharedPreferences prefs) {
+        return prefs.getLong(KEY_PENDING_END, System.currentTimeMillis());
+    }
+
     /** Begins timing now, discarding any measurement that had not been saved. */
     static void start(SharedPreferences prefs) {
         prefs.edit()
                 .putLong(KEY_START_TIME, System.currentTimeMillis())
                 .remove(KEY_PENDING_MINUTES)
+                .remove(KEY_PENDING_END)
                 .apply();
     }
 
@@ -55,17 +65,19 @@ final class TimerState {
         long startTime = getStartTime(prefs);
         if (startTime == 0L) return 0;
 
-        int minutes = Math.max(1, (int) ((System.currentTimeMillis() - startTime) / 60_000L));
+        long now = System.currentTimeMillis();
+        int minutes = Math.max(1, (int) ((now - startTime) / 60_000L));
         prefs.edit()
                 .remove(KEY_START_TIME)
                 .putInt(KEY_PENDING_MINUTES, minutes)
+                .putLong(KEY_PENDING_END, now)
                 .apply();
         return minutes;
     }
 
     /** Called once the measurement has been written into a trip, or deliberately dropped. */
     static void clearPending(SharedPreferences prefs) {
-        prefs.edit().remove(KEY_PENDING_MINUTES).apply();
+        prefs.edit().remove(KEY_PENDING_MINUTES).remove(KEY_PENDING_END).apply();
     }
 
     /** Milliseconds on the clock right now: counting up while running, otherwise what was measured. */

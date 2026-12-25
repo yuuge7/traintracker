@@ -11,6 +11,9 @@
 -->
 <resources>
 
+    <!-- Whether the ground is light, so the system bars know which icons to draw on it. -->
+    <bool name="light_ground">true</bool>
+
     <!-- Surfaces -->
     <color name="ground">#DEDCD6</color>
     <color name="surface">#EFEEE9</color>

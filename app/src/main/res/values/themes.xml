@@ -30,6 +30,9 @@
 
         <item name="android:statusBarColor">@color/ground</item>
         <item name="android:navigationBarColor">@color/ground</item>
+        <!-- Dark icons on the light ground. The default is white ones, which vanish against it. -->
+        <item name="android:windowLightStatusBar">@bool/light_ground</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/light_ground</item>
 
         <item name="materialAlertDialogTheme">@style/Theme.TrainTracker.Dialog</item>
         <!--

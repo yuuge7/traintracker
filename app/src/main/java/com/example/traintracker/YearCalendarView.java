@@ -5,14 +5,21 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.os.Bundle;
 import android.util.AttributeSet;
 import android.util.TypedValue;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.customview.widget.ExploreByTouchHelper;
+
+import java.util.List;
 
 /**
  * A year-agnostic calendar: 1 January through 31 December, with no year attached.
@@ -28,6 +35,11 @@ public class YearCalendarView extends View {
     /** Notified when the user taps a day cell. {@code month} is 0-based, {@code day} is 1-based. */
     public interface OnDayClickListener {
         void onDayClick(int month, int day, int count);
+    }
+
+    /** Puts a day into words for screen readers. */
+    public interface DayDescriber {
+        String describe(int month, int day, int count);
     }
 
     /** Days drawn per month. February keeps 29 so leap-day trips still have a cell. */
@@ -78,6 +90,8 @@ public class YearCalendarView extends View {
     private float downY;
     private int touchSlop;
     private OnDayClickListener listener;
+    private DayDescriber describer = (month, day, count) -> day + " " + monthNames[month] + ", " + count;
+    private final DayAccessHelper accessHelper = new DayAccessHelper();
 
     public YearCalendarView(Context context) {
         super(context);
@@ -135,6 +149,7 @@ public class YearCalendarView extends View {
             monthNames[m] = String.valueOf(m + 1);
         }
         setClickable(true);
+        ViewCompat.setAccessibilityDelegate(this, accessHelper);
     }
 
     private int getColorCompat(int resId) {
@@ -166,6 +181,12 @@ public class YearCalendarView extends View {
             }
         }
         invalidate();
+        accessHelper.invalidateRoot();
+    }
+
+    public void setDayDescriber(DayDescriber describer) {
+        this.describer = describer;
+        accessHelper.invalidateRoot();
     }
 
     public void setMonthNames(String[] names) {
@@ -338,22 +359,89 @@ public class YearCalendarView extends View {
     }
 
     private boolean hitTest(float x, float y) {
+        int id = dayIdAt(x, y);
+        return id != ExploreByTouchHelper.INVALID_ID && openDay(id);
+    }
+
+    private boolean openDay(int id) {
         if (listener == null) return false;
+        int month = id / 100;
+        int day = id % 100;
+        setSelectedDay(month, day);
+        listener.onDayClick(month, day, counts[month][day - 1]);
+        return true;
+    }
+
+    /** The day drawn at a point as {@code month * 100 + day}, or INVALID_ID between the grids. */
+    private int dayIdAt(float x, float y) {
         for (int m = 0; m < 12; m++) {
             float gridTop = monthTop[m] + monthHeaderHeight;
             float gridBottom = gridTop + rowsIn(m) * cellHeight;
             if (y < gridTop || y >= gridBottom) continue;
 
             int col = (int) Math.floor((x - contentLeft) / cellWidth);
-            if (col < 0 || col >= COLUMNS) return false;
+            if (col < 0 || col >= COLUMNS) break;
             int row = (int) Math.floor((y - gridTop) / cellHeight);
             int day = row * COLUMNS + col + 1;
-            if (day < 1 || day > DAYS_IN_MONTH[m]) return false;
-
-            setSelectedDay(m, day);
-            listener.onDayClick(m, day, counts[m][day - 1]);
-            return true;
+            return day <= DAYS_IN_MONTH[m] ? m * 100 + day : ExploreByTouchHelper.INVALID_ID;
         }
-        return false;
+        return ExploreByTouchHelper.INVALID_ID;
+    }
+
+    @Override
+    public boolean dispatchHoverEvent(MotionEvent event) {
+        return accessHelper.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        return accessHelper.dispatchKeyEvent(event) || super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onFocusChanged(boolean gainFocus, int direction, @Nullable Rect previous) {
+        super.onFocusChanged(gainFocus, direction, previous);
+        accessHelper.onFocusChanged(gainFocus, direction, previous);
+    }
+
+    /**
+     * The whole year is one drawn view, so without this a screen reader or a keyboard finds nothing
+     * in it. Every day is exposed as a button of its own.
+     */
+    private final class DayAccessHelper extends ExploreByTouchHelper {
+
+        DayAccessHelper() {
+            super(YearCalendarView.this);
+        }
+
+        @Override
+        protected int getVirtualViewAt(float x, float y) {
+            return dayIdAt(x, y);
+        }
+
+        @Override
+        protected void getVisibleVirtualViews(List<Integer> ids) {
+            for (int m = 0; m < 12; m++) {
+                for (int day = 1; day <= DAYS_IN_MONTH[m]; day++) ids.add(m * 100 + day);
+            }
+        }
+
+        @Override
+        protected void onPopulateNodeForVirtualView(int id, @NonNull AccessibilityNodeInfoCompat node) {
+            int month = id / 100;
+            int index = id % 100 - 1;
+            int left = Math.round(contentLeft + (index % COLUMNS) * cellWidth);
+            int top = Math.round(monthTop[month] + monthHeaderHeight + (index / COLUMNS) * cellHeight);
+            node.setBoundsInParent(new Rect(left, top,
+                    left + Math.round(cellWidth), top + Math.round(cellHeight)));
+            node.setContentDescription(describer.describe(month, index + 1, counts[month][index]));
+            node.setClassName("android.widget.Button");
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
+        }
+
+        @Override
+        protected boolean onPerformActionForVirtualView(int id, int action, @Nullable Bundle args) {
+            return action == AccessibilityNodeInfoCompat.ACTION_CLICK && openDay(id);
+        }
     }
 }

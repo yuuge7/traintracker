@@ -20,7 +20,9 @@
         <activity
             android:name=".CalendarActivity"
             android:exported="false" />
-        <activity android:name=".StationManagerActivity" />
+        <activity
+            android:name=".StationManagerActivity"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -33,7 +35,7 @@
 
         <receiver
             android:name=".TrainWidget"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

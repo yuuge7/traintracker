@@ -15,14 +15,10 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 import java.util.TreeSet;
 
 /**
@@ -72,9 +68,8 @@ public class CalendarActivity extends AppCompatActivity {
 
         calendarView.setMonthNames(monthNames);
         calendarView.setOnDayClickListener(this::showDayDialog);
-
-        Calendar today = Calendar.getInstance();
-        calendarView.setToday(today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH));
+        calendarView.setDayDescriber((month, day, count) -> getString(R.string.cal_day_description,
+                day, monthNames[month], trips(count)));
 
         buildLegend();
         buildMonthChips();
@@ -83,6 +78,8 @@ public class CalendarActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        Calendar today = Calendar.getInstance();
+        calendarView.setToday(today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH));
         // Trips can be added or edited elsewhere in the app, so rebuild on every return.
         loadTrips();
     }
@@ -104,10 +101,12 @@ public class CalendarActivity extends AppCompatActivity {
         for (Trip trip : trainDao.getAllTrips()) {
             trip.formatFields();
 
-            int[] monthDay = resolveMonthDay(trip);
-            if (monthDay == null) continue;
+            Calendar date = TripTime.dateOf(trip);
+            if (date == null) continue;
 
-            int key = monthDay[0] * 100 + monthDay[1];
+            int month = date.get(Calendar.MONTH);
+            int day = date.get(Calendar.DAY_OF_MONTH);
+            int key = month * 100 + day;
             List<Trip> dayTrips = tripsByDay.get(key);
             if (dayTrips == null) {
                 dayTrips = new ArrayList<>();
@@ -115,10 +114,10 @@ public class CalendarActivity extends AppCompatActivity {
             }
             dayTrips.add(trip);
 
-            counts[monthDay[0]][monthDay[1] - 1]++;
+            counts[month][day - 1]++;
             totalTrips++;
             if (trip.km != null) totalKm += trip.km;
-            if (trip.year != null) years.add(trip.year);
+            years.add(date.get(Calendar.YEAR));
         }
 
         // Newest first inside each day, so the most recent journey reads at the top of the dialog.
@@ -128,68 +127,6 @@ public class CalendarActivity extends AppCompatActivity {
 
         calendarView.setCounts(counts);
         updateSummary(counts, totalTrips, totalKm, years.size());
-    }
-
-    /**
-     * Works out which calendar day a trip belongs to.
-     *
-     * <p>The stored date is a display string formatted with the device locale, so it is parsed back
-     * with that locale first. If the phone's language changed after the trip was saved the parse
-     * fails, and the day is recovered from the leading digits of the string (the format always
-     * starts with the day) combined with the month column Room stores alongside it.</p>
-     *
-     * @return {@code {month, day}} with a 0-based month, or {@code null} if neither source yields a
-     *         usable date.
-     */
-    private int[] resolveMonthDay(Trip trip) {
-        int month = -1;
-        int day = -1;
-
-        Date parsed = parseTripDate(trip.tripDate);
-        if (parsed != null) {
-            Calendar calendar = Calendar.getInstance();
-            calendar.setTime(parsed);
-            month = calendar.get(Calendar.MONTH);
-            day = calendar.get(Calendar.DAY_OF_MONTH);
-        } else {
-            day = leadingDayOfMonth(trip.tripDate);
-            if (trip.month != null) month = trip.month;
-        }
-
-        if (month < 0 || month > 11) return null;
-        if (day < 1 || day > YearCalendarView.DAYS_IN_MONTH[month]) return null;
-        return new int[]{month, day};
-    }
-
-    private static Date parseTripDate(String value) {
-        if (value == null) return null;
-        for (Locale locale : new Locale[]{Locale.getDefault(), Locale.ENGLISH}) {
-            SimpleDateFormat format = new SimpleDateFormat("dd MMM yyyy", locale);
-            format.setLenient(false);
-            try {
-                return format.parse(value);
-            } catch (ParseException ignored) {
-                // Try the next locale.
-            }
-        }
-        return null;
-    }
-
-    /** Reads the day out of a "dd MMM yyyy" string without needing to know the month names. */
-    private static int leadingDayOfMonth(String value) {
-        if (value == null) return -1;
-        int index = 0;
-        int length = value.length();
-        while (index < length && !Character.isDigit(value.charAt(index))) index++;
-
-        int day = 0;
-        int digits = 0;
-        while (index < length && digits < 2 && Character.isDigit(value.charAt(index))) {
-            day = day * 10 + (value.charAt(index) - '0');
-            index++;
-            digits++;
-        }
-        return digits > 0 ? day : -1;
     }
 
     // --- Header -------------------------------------------------------------------------------

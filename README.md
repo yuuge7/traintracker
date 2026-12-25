@@ -26,21 +26,18 @@ cd TrainTracker
 ### 2. Configure the Keystore (Signature)
 To build a **Release** APK, the app requires a keystore file named `traintracker.jks` in the root of the project. (For security, this file is ignored by Git and not uploaded to GitHub).
 
-In order to securely sign the app on your local machine, you must set the passwords as environment variables, or temporarily hardcode them in `app/build.gradle.kts` if you are just testing locally.
+In order to securely sign the app on your local machine, you must set the passwords as environment variables. Never write them into `app/build.gradle.kts` or any other tracked file.
 
-**Using Environment Variables (Recommended):**
 - **Windows (PowerShell):**
   ```powershell
-  $env:KEYSTORE_PASSWORD="traintracker123"
-  $env:KEY_PASSWORD="traintracker123"
+  $env:KEYSTORE_PASSWORD="your-password"
+  $env:KEY_PASSWORD="your-password"
   ```
 - **macOS/Linux:**
   ```bash
-  export KEYSTORE_PASSWORD="traintracker123"
-  export KEY_PASSWORD="traintracker123"
+  export KEYSTORE_PASSWORD="your-password"
+  export KEY_PASSWORD="your-password"
   ```
-
-*Note: The default keystore password created for this project is `traintracker123`.*
 
 ### 3. Open in Android Studio
 - Open Android Studio and select **Open**.
@@ -58,8 +55,8 @@ The repository is configured to automatically create a new release on GitHub eve
 
 To enable this on your own fork/repository, you must add the following **Repository Secrets** in your GitHub repository settings (`Settings` -> `Secrets and variables` -> `Actions`):
 
-- `KEYSTORE_PASSWORD`: Set to `traintracker123`
-- `KEY_PASSWORD`: Set to `traintracker123`
+- `KEYSTORE_PASSWORD`: The password of your keystore
+- `KEY_PASSWORD`: The password of the `traintracker` key inside it
 - `KEYSTORE_BASE64`: A Base64 encoded version of your `traintracker.jks` file.
 
 **How to generate `KEYSTORE_BASE64`:**

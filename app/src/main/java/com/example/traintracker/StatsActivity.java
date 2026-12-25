@@ -10,6 +10,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 
 public class StatsActivity extends AppCompatActivity {
@@ -92,8 +93,6 @@ public class StatsActivity extends AppCompatActivity {
              */
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (view == null) return;
-
                 if (selectedMonthIndex != position) {
                     selectedMonthIndex = position;
                     updateStats();
@@ -118,7 +117,7 @@ public class StatsActivity extends AppCompatActivity {
      * <p>
      * This method fetches the list of years for which there is available data from the database
      * using {@link TrainDao#getAvailableYears()}. It then populates the {@code spinnerYears}
-     * with these years using an {@link ArrayAdapter}. By default, the first year in the list is
+     * with these years using an {@link ArrayAdapter}. By default, the current year is
      * selected. An {@link AdapterView.OnItemSelectedListener} is set up to handle user selections,
      * updating the {@code selectedYear} and triggering a call to {@link #updateStats()} to refresh
      * the displayed statistics whenever a new year is chosen.
@@ -126,22 +125,22 @@ public class StatsActivity extends AppCompatActivity {
      */
     private void setupYearSpinner() {
         List<Integer> yearsInt = trainDao.getAvailableYears();
+        int thisYear = Calendar.getInstance().get(Calendar.YEAR);
+        if (!yearsInt.contains(thisYear)) {
+            yearsInt.add(thisYear);
+            Collections.sort(yearsInt, Collections.reverseOrder());
+        }
         List<String> years = new java.util.ArrayList<>();
         for (Integer y : yearsInt) years.add(String.valueOf(y));
-
-        String currentYear = String.valueOf(Calendar.getInstance().get(Calendar.YEAR));
-        if (!years.contains(currentYear)) {
-            years.add(0, currentYear);
-        }
 
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.spinner_item, years);
         adapter.setDropDownViewResource(R.layout.spinner_item);
 
         spinnerYears.setAdapter(adapter);
 
-        if (!years.isEmpty()) {
-            selectedYear = Integer.parseInt(years.get(0));
-        }
+        // Not simply the first entry: a trip dated next year would sort above this one.
+        selectedYear = thisYear;
+        spinnerYears.setSelection(yearsInt.indexOf(thisYear));
 
         spinnerYears.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             /**

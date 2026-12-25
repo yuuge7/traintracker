@@ -290,6 +290,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_4"
+                android:labelFor="@+id/etTrainNumber"
                 android:text="@string/lbl_train_number" />
 
             <EditText
